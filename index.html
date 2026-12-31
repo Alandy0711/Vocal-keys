@@ -1,0 +1,4952 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>声纹钢琴 · Vocal Keys</title>
+<meta name="description" content="录下或上传音频，不管多么抽象（），都能把它变成一架可以随机或顺序取样、自动移调的钢琴">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ff6b4a'/%3E%3Cpath d='M15 41V23M23 49V15M32 43V21M41 52V12M50 40V24' fill='none' stroke='%231c1314' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #130f14;
+    --ink: #21191a;
+    --ink-soft: #685950;
+    --paper: #f6edde;
+    --paper-2: #eee2d0;
+    --cream: #f8f0e4;
+    --cream-dim: #c1b4aa;
+    --muted: #9f9294;
+    --muted-2: #7f7278;
+    --accent: #ff6b4a;
+    --accent-bright: #ff8869;
+    --accent-ink: #d85235;
+    --gold: #e3b26e;
+    --line: rgba(247, 238, 226, .1);
+    --line-strong: rgba(247, 238, 226, .17);
+    --danger: #c43c2a;
+    --font-display: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "SimSun", Georgia, serif;
+    --font-sans: "Inter", "Avenir Next", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --font-mono: "SFMono-Regular", "Cascadia Mono", "Consolas", "Liberation Mono", monospace;
+    --radius-xl: 26px;
+    --shadow-card: 0 24px 70px rgba(0, 0, 0, .32);
+  }
+
+  *,
+  *::before,
+  *::after { box-sizing: border-box; }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  [hidden] { display: none !important; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    overflow-x: hidden;
+    color: var(--cream);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(950px 620px at 10% -12%, rgba(255, 112, 78, .19), transparent 64%),
+      radial-gradient(1000px 700px at 102% 4%, rgba(224, 170, 104, .1), transparent 64%),
+      radial-gradient(900px 820px at 52% 118%, rgba(108, 62, 98, .24), transparent 70%);
+    background-attachment: fixed;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: .035;
+    mix-blend-mode: screen;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 180px 180px;
+  }
+
+  ::selection { background: rgba(255, 107, 74, .32); color: #fffaf2; }
+
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  svg { display: block; }
+  p { margin: 0; }
+
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  .page {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 1560px;
+    margin: 0 auto;
+    padding: 0 clamp(16px, 3vw, 44px) 26px;
+  }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 18px 0 16px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    min-width: 0;
+  }
+
+  .brand-mark {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    border-radius: 14px;
+    color: #211615;
+    background: linear-gradient(145deg, #ff9375, #ff5e41);
+    box-shadow: 0 10px 26px rgba(255, 107, 74, .26), inset 0 1px 0 rgba(255, 255, 255, .4);
+  }
+
+  .brand-mark svg { width: 25px; height: 25px; }
+
+  .brand-name {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 23px;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: .07em;
+    color: var(--cream);
+  }
+
+  .brand-sub {
+    margin-top: 4px;
+    font-family: var(--font-mono);
+    font-size: 8.5px;
+    line-height: 1;
+    letter-spacing: .3em;
+    color: var(--muted-2);
+  }
+
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .sound-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 9px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .04);
+    white-space: nowrap;
+  }
+
+  .pill-dot {
+    width: 6px;
+    height: 6px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: var(--gold);
+    box-shadow: 0 0 0 3px rgba(227, 178, 110, .1);
+  }
+
+  .sound-pill.is-user .pill-dot {
+    background: var(--accent);
+    box-shadow: 0 0 0 3px rgba(255, 107, 74, .13);
+  }
+
+  .pill-label {
+    font-size: 10px;
+    letter-spacing: .08em;
+    color: var(--muted-2);
+  }
+
+  .sound-pill strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--cream-dim);
+  }
+
+  .sound-pill.is-user strong { color: var(--cream); }
+
+  .ghost-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 37px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--cream-dim);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background .2s ease, border-color .2s ease, color .2s ease;
+  }
+
+  .ghost-btn svg { width: 13px; height: 13px; opacity: .8; }
+  .ghost-btn:hover { background: rgba(255, 255, 255, .07); border-color: var(--line-strong); color: var(--cream); }
+
+  main {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .kicker {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+  }
+
+  .kicker.ink { color: var(--accent-ink); }
+  .kicker.gold { color: var(--gold); }
+  .kicker.coral { color: var(--accent-bright); }
+
+  /* ---------- recorder + library ---------- */
+  .console {
+    display: grid;
+    grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr);
+    align-items: stretch;
+    gap: 18px;
+    animation: rise .55s cubic-bezier(.2, .75, .25, 1) both;
+  }
+
+  .recorder-card {
+    position: relative;
+    overflow: hidden;
+    padding: clamp(20px, 2vw, 26px);
+    border: 1px solid rgba(255, 248, 236, .58);
+    border-radius: var(--radius-xl);
+    color: var(--ink);
+    background:
+      radial-gradient(320px 220px at 104% 0%, rgba(255, 107, 74, .22), transparent 70%),
+      linear-gradient(155deg, #f9f2e5 0%, #f0e4d2 100%);
+    box-shadow: 0 26px 60px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(255, 255, 255, .72);
+  }
+
+  .rec-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+  }
+
+  .rec-title { min-width: 0; }
+
+  .rec-title h2 {
+    margin: 9px 0 0;
+    font-family: var(--font-display);
+    font-size: clamp(29px, 2.4vw, 36px);
+    font-weight: 600;
+    line-height: 1.08;
+    letter-spacing: .015em;
+  }
+
+  .ref-picker { flex: 0 0 auto; text-align: right; }
+
+  .ref-picker > label {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--ink-soft);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .08em;
+  }
+
+  .ref-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .select-light {
+    appearance: none;
+    -webkit-appearance: none;
+    max-width: 140px;
+    padding: 8px 27px 8px 10px;
+    border: 1px solid rgba(40, 29, 26, .16);
+    border-radius: 10px;
+    background-color: rgba(255, 255, 255, .47);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='m1 1 4 4 4-4' fill='none' stroke='%23251c1b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 9px center;
+    background-size: 10px 6px;
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color .2s ease, background-color .2s ease;
+  }
+
+  .select-light:hover { border-color: rgba(40, 29, 26, .34); background-color: rgba(255, 255, 255, .66); }
+  .select-light:disabled { opacity: .5; cursor: not-allowed; }
+  .select-light option { color: #221a1a; background: #f6edde; }
+
+  .mini-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 10px;
+    border: 1px solid rgba(40, 29, 26, .16);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ink);
+    font-size: 10.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background .2s ease, border-color .2s ease;
+  }
+
+  .mini-btn svg { width: 10px; height: 10px; }
+  .mini-btn:hover { background: rgba(38, 27, 23, .07); border-color: rgba(40, 29, 26, .3); }
+  .mini-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  .rec-desc {
+    max-width: 58ch;
+    margin: 12px 0 16px;
+    color: var(--ink-soft);
+    font-size: 12.5px;
+    line-height: 1.66;
+  }
+
+  .rec-main {
+    display: grid;
+    grid-template-columns: 84px minmax(112px, 160px) minmax(140px, 1fr);
+    align-items: center;
+    gap: clamp(10px, 1.4vw, 16px);
+  }
+
+  .rec-button-wrap {
+    position: relative;
+    width: 84px;
+    height: 84px;
+    display: grid;
+    place-items: center;
+  }
+
+  .rec-ring {
+    position: absolute;
+    inset: 0;
+    width: 84px;
+    height: 84px;
+    transform: rotate(-90deg);
+    pointer-events: none;
+    overflow: visible;
+  }
+
+  .ring-track { fill: none; stroke: rgba(34, 24, 20, .12); stroke-width: 2.2; }
+  .ring-progress {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-dasharray: 251.33;
+    stroke-dashoffset: 251.33;
+    transition: stroke-dashoffset .12s linear;
+  }
+
+  .record-btn {
+    position: relative;
+    width: 64px;
+    height: 64px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: #251817;
+    background: linear-gradient(145deg, #ff9577 0%, #ff6b4a 48%, #f05a3b 100%);
+    box-shadow: 0 12px 26px rgba(211, 75, 45, .33), inset 0 1px 0 rgba(255, 255, 255, .42);
+    transition: transform .16s ease, box-shadow .2s ease, filter .2s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .record-btn:hover:not(:disabled) {
+    transform: translateY(-1px) scale(1.025);
+    box-shadow: 0 16px 30px rgba(211, 75, 45, .4), inset 0 1px 0 rgba(255, 255, 255, .45);
+  }
+
+  .record-btn:active:not(:disabled) { transform: scale(.97); }
+
+  .record-btn:disabled { cursor: wait; filter: saturate(.85); }
+
+  .rec-icon { width: 27px; height: 27px; }
+  .rec-icon-stop { display: none; }
+
+  .record-btn.is-recording .rec-icon-mic { display: none; }
+  .record-btn.is-recording .rec-icon-stop { display: block; }
+  .record-btn.is-recording { animation: recPulse 1.7s ease-out infinite; }
+
+  .rec-spinner {
+    display: none;
+    width: 21px;
+    height: 21px;
+    border: 2px solid rgba(34, 23, 22, .22);
+    border-top-color: #251817;
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+
+  .record-btn.is-busy .rec-icon { display: none; }
+  .record-btn.is-busy .rec-spinner { display: block; }
+
+  .rec-readout {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .rec-readout strong {
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.4;
+    transition: color .2s ease;
+  }
+
+  .rec-readout strong.is-error { color: var(--danger); }
+
+  .rec-timer {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: .04em;
+    color: var(--ink-soft);
+  }
+
+  .rec-note { color: rgba(55, 42, 37, .48); font-size: 10px; line-height: 1.35; }
+  .rec-mic-note { color: rgba(55, 42, 37, .42); font-size: 10px; line-height: 1.35; }
+  .rec-mic-note.is-ready { color: var(--accent-ink); font-weight: 600; }
+
+  .rec-wave-wrap {
+    position: relative;
+    height: 66px;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid rgba(40, 29, 25, .08);
+    border-radius: 14px;
+    background: rgba(40, 29, 25, .055);
+  }
+
+  #recWave { display: block; width: 100%; height: 100%; }
+
+  .wave-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+    color: rgba(40, 29, 25, .4);
+    font-size: 10.5px;
+    letter-spacing: .03em;
+    text-align: center;
+    pointer-events: none;
+    transition: opacity .2s ease;
+  }
+
+  .rec-wave-wrap.has-wave .wave-placeholder { opacity: 0; }
+
+  .library-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: clamp(20px, 2vw, 26px);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-xl);
+    background: linear-gradient(155deg, #251c25 0%, #18131a 100%);
+    box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, .06);
+  }
+
+  .library-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    margin-bottom: 12px;
+  }
+
+  .library-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex-shrink: 0;
+    margin: 2px 0 0 auto;
+  }
+
+  .library-head h2 {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 9px;
+    margin: 7px 0 0;
+    font-family: var(--font-display);
+    font-size: clamp(21px, 1.7vw, 25px);
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: .02em;
+    color: var(--cream);
+  }
+
+  .count-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border: 1px solid rgba(227, 178, 110, .24);
+    border-radius: 999px;
+    background: rgba(227, 178, 110, .1);
+    color: var(--gold);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: .03em;
+  }
+
+  .text-btn {
+    margin-top: 2px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--cream-dim);
+    font-size: 11px;
+    transition: background .2s ease, color .2s ease;
+  }
+
+  .text-btn:hover { background: rgba(255, 255, 255, .06); color: var(--accent-bright); }
+  .text-btn:disabled { opacity: .4; cursor: not-allowed; }
+  .library-actions .text-btn { margin-top: 0; }
+
+  .sample-order {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .sample-order-label {
+    color: rgba(241, 231, 220, .42);
+    font-size: 9.5px;
+    letter-spacing: .06em;
+    white-space: nowrap;
+  }
+
+  .sample-order-switch {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid rgba(255, 255, 255, .1);
+    border-radius: 10px;
+    background: rgba(8, 7, 10, .42);
+  }
+
+  .sample-order-switch button {
+    appearance: none;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: rgba(241, 231, 220, .5);
+    font: inherit;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease, box-shadow .15s ease;
+  }
+
+  .sample-order-switch button:hover { color: var(--cream); background: rgba(255, 255, 255, .06); }
+  .sample-order-switch button.is-active {
+    color: var(--gold);
+    background: rgba(227, 178, 110, .15);
+    box-shadow: inset 0 0 0 1px rgba(227, 178, 110, .3);
+  }
+  .sample-order-switch button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .sample-order-switch button:disabled { opacity: .45; cursor: default; }
+
+  .upload-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 9px;
+    border: 1px solid rgba(255, 255, 255, .1);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, .045);
+    color: var(--cream-dim);
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
+  }
+
+  .upload-btn svg { width: 12px; height: 12px; flex: 0 0 auto; }
+  .upload-btn:hover { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .16); color: var(--cream); }
+  .upload-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .upload-btn:disabled { opacity: .4; cursor: not-allowed; }
+  .upload-btn.is-busy { color: var(--gold); border-color: rgba(227, 178, 110, .28); }
+
+  .library-body {
+    flex: 0 0 auto;
+    height: 158px;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 4px;
+    scrollbar-gutter: stable;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, .16) transparent;
+  }
+
+  .library-body::-webkit-scrollbar { width: 7px; }
+  .library-body::-webkit-scrollbar-track { background: transparent; }
+  .library-body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .15); border-radius: 99px; }
+  .library-body::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, .25); }
+
+  .library-empty {
+    height: 100%;
+    min-height: 148px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 12px 20px;
+    border: 1px dashed rgba(247, 238, 226, .16);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, .018);
+    text-align: center;
+  }
+
+  .empty-wave { width: min(230px, 76%); color: var(--gold); opacity: .55; }
+  .empty-wave svg { width: 100%; height: 30px; }
+
+  .library-empty p { color: var(--cream-dim); font-size: 12.5px; font-weight: 600; }
+  .library-empty span { max-width: 46ch; color: var(--muted-2); font-size: 10.5px; line-height: 1.6; }
+
+  .sample-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(198px, 1fr));
+    align-content: start;
+    gap: 10px;
+  }
+
+  .sample-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    padding: 10px 3px 9px 12px;
+    border: 1px solid rgba(247, 238, 226, .09);
+    border-radius: 15px;
+    background: linear-gradient(160deg, rgba(255, 255, 255, .065), rgba(255, 255, 255, .027));
+    animation: cardIn .28s ease both;
+    transition: border-color .2s ease, background .2s ease, transform .2s ease;
+  }
+
+  .sample-card:hover {
+    border-color: rgba(255, 139, 107, .28);
+    background: linear-gradient(160deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .035));
+    transform: translateY(-1px);
+  }
+
+  .sample-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding-right: 8px;
+  }
+
+  .sample-name-wrap {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .sample-name-wrap strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--cream);
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+
+  .sample-duration {
+    flex: 0 0 auto;
+    color: var(--muted-2);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: .02em;
+  }
+
+  .sample-actions { display: flex; align-items: center; gap: 1px; flex: 0 0 auto; }
+
+  .icon-btn {
+    width: 25px;
+    height: 25px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    transition: background .18s ease, color .18s ease;
+  }
+
+  .icon-btn svg { width: 12px; height: 12px; }
+  .icon-btn:hover { background: rgba(255, 255, 255, .08); color: var(--cream); }
+  .sample-trim:hover { color: var(--gold); }
+  .sample-delete:hover { color: #ff9786; }
+
+  .sample-wave {
+    height: 26px;
+    padding-right: 12px;
+    color: var(--accent);
+    opacity: .95;
+  }
+
+  .sample-wave svg { width: 100%; height: 100%; overflow: visible; }
+
+  .sample-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+    padding-right: 12px;
+    min-width: 0;
+  }
+
+  .sample-detect {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .01em;
+  }
+
+  .pitch-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    color: var(--muted-2);
+    font-size: 9.5px;
+    font-family: var(--font-mono);
+    white-space: nowrap;
+  }
+
+  .pitch-select {
+    appearance: none;
+    -webkit-appearance: none;
+    max-width: 62px;
+    padding: 2px 18px 2px 6px;
+    border: 1px solid rgba(247, 238, 226, .12);
+    border-radius: 7px;
+    background-color: transparent;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='m1 1 3 3 3-3' fill='none' stroke='%23cbbdb3' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 5px center;
+    background-size: 8px 5px;
+    color: var(--cream);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color .2s ease;
+  }
+
+  .pitch-select:hover { border-color: rgba(247, 238, 226, .28); }
+  .pitch-select option { color: #f8f0e4; background: #1e1820; }
+
+  body.is-capturing #libraryBody { opacity: .55; filter: saturate(.75); pointer-events: none; }
+  body.is-capturing .sample-actions,
+  body.is-capturing .pitch-select { opacity: .5; }
+
+  /* ---------- auto-play strip ---------- */
+  .player-card {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    padding: 14px 20px;
+    border: 1px solid rgba(227, 178, 110, .17);
+    border-radius: 22px;
+    background:
+      radial-gradient(420px 110px at 5% 0%, rgba(227, 178, 110, .1), transparent 72%),
+      linear-gradient(155deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .022));
+    box-shadow: 0 20px 50px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255, 255, 255, .06);
+    transition: border-color .3s ease, box-shadow .3s ease;
+    animation: rise .5s .04s cubic-bezier(.2, .75, .25, 1) both;
+  }
+
+  .player-card.is-playing {
+    border-color: rgba(255, 107, 74, .32);
+    box-shadow: 0 22px 56px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 0 1px rgba(227, 178, 110, .06);
+  }
+
+  .player-lead { flex: 0 0 auto; min-width: 235px; }
+
+  .player-lead h2 {
+    margin: 7px 0 0;
+    font-family: var(--font-display);
+    font-size: clamp(20px, 1.7vw, 25px);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: .02em;
+    color: var(--cream);
+  }
+
+  .player-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 13px;
+  }
+
+  .player-import {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 14px;
+    border: 1px solid rgba(227, 178, 110, .28);
+    border-radius: 999px;
+    background: rgba(227, 178, 110, .08);
+    color: var(--gold);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background .2s ease, border-color .2s ease, transform .2s ease;
+  }
+
+  .player-import svg { width: 13px; height: 13px; }
+  .player-import:hover:not(:disabled) { background: rgba(227, 178, 110, .15); border-color: rgba(227, 178, 110, .46); transform: translateY(-1px); }
+  .player-import:disabled { opacity: .4; cursor: not-allowed; }
+
+  .player-info {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .player-meta {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .player-meta strong {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--cream);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .player-meta span {
+    flex: 0 2 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted-2);
+    font-size: 10px;
+  }
+
+  .player-timeline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted-2);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: .02em;
+  }
+
+  .player-timeline > span { flex: 0 0 auto; min-width: 32px; }
+  .player-timeline > span:last-child { text-align: right; }
+
+  .track-progress {
+    flex: 1 1 auto;
+    height: 4px;
+    min-width: 40px;
+    overflow: hidden;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, .1);
+  }
+
+  .track-progress > span {
+    display: block;
+    width: 0%;
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, var(--accent), var(--gold));
+    box-shadow: 0 0 12px rgba(255, 107, 74, .3);
+    transition: width .08s linear;
+  }
+
+  .player-transport {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .transport-btn {
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .035);
+    color: var(--cream-dim);
+    transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+  }
+
+  .transport-btn svg { width: 13px; height: 13px; }
+  .transport-btn:hover:not(:disabled) { background: rgba(255, 255, 255, .09); border-color: var(--line-strong); color: var(--cream); transform: translateY(-1px); }
+
+  .transport-btn.is-primary {
+    width: 42px;
+    height: 42px;
+    border: 0;
+    background: linear-gradient(145deg, #ff9375, #ff5e41);
+    color: #251817;
+    box-shadow: 0 8px 20px rgba(211, 75, 45, .28), inset 0 1px 0 rgba(255, 255, 255, .4);
+  }
+
+  .transport-btn.is-primary:hover:not(:disabled) { background: linear-gradient(145deg, #ffa084, #ff6b4a); color: #251817; transform: translateY(-1px) scale(1.03); }
+  .transport-btn.is-primary svg { width: 14px; height: 14px; }
+  .transport-btn:disabled { opacity: .3; cursor: not-allowed; }
+  .transport-btn.is-primary:disabled { background: rgba(255, 255, 255, .07); box-shadow: none; color: var(--muted-2); }
+
+  body.is-capturing .player-card { opacity: .55; pointer-events: none; }
+
+  /* ---------- stage ---------- */
+  .stage {
+    min-width: 0;
+    animation: rise .6s .06s cubic-bezier(.2, .75, .25, 1) both;
+  }
+
+  .stage-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 28px;
+  }
+
+  .stage-title { min-width: 0; max-width: 700px; }
+
+  .stage-title h2 {
+    margin: 8px 0 0;
+    font-family: var(--font-display);
+    font-size: clamp(27px, 2.5vw, 37px);
+    font-weight: 600;
+    line-height: 1.16;
+    letter-spacing: .015em;
+    color: var(--cream);
+  }
+
+  .stage-desc {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.65;
+  }
+
+  .controls-panel {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 18px;
+    align-items: stretch;
+    padding: 13px 16px 13px 18px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: linear-gradient(155deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .022));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+  }
+
+  .release-box {
+    width: clamp(220px, 19vw, 286px);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .control-label-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .control-label-row > label {
+    color: var(--cream-dim);
+    font-size: 10.5px;
+    letter-spacing: .07em;
+    white-space: nowrap;
+  }
+
+  .release-number-wrap {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    color: var(--cream-dim);
+    font-family: var(--font-mono);
+    font-size: 10px;
+  }
+
+  #releaseNumber {
+    width: 62px;
+    padding: 0 2px 2px;
+    border: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, .18);
+    outline: none;
+    border-radius: 0;
+    appearance: textfield;
+    -moz-appearance: textfield;
+    background: transparent;
+    color: var(--accent-bright);
+    font-family: var(--font-mono);
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.1;
+    text-align: right;
+    transition: border-color .2s ease;
+  }
+
+  #releaseNumber::-webkit-inner-spin-button,
+  #releaseNumber::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  #releaseNumber:focus { border-color: var(--accent); }
+
+  .control-hint { color: var(--muted-2); font-size: 9.5px; line-height: 1.4; }
+
+  .range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 20px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .range::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 99px;
+    background: linear-gradient(to right, var(--accent) 0 var(--fill, 0%), rgba(255, 255, 255, .15) var(--fill, 0%) 100%);
+  }
+
+  .range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    background: var(--paper);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .4);
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+
+  .range:hover::-webkit-slider-thumb { transform: scale(1.1); box-shadow: 0 0 0 4px rgba(255, 107, 74, .13), 0 2px 8px rgba(0, 0, 0, .4); }
+  .range::-moz-range-track { height: 4px; border-radius: 99px; background: rgba(255, 255, 255, .15); }
+  .range::-moz-range-progress { height: 4px; border-radius: 99px; background: var(--accent); }
+  .range::-moz-range-thumb { width: 11px; height: 11px; border: 2px solid var(--accent); border-radius: 50%; background: var(--paper); box-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
+
+  .volume-box {
+    width: 104px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    padding-left: 17px;
+    border-left: 1px solid var(--line);
+  }
+
+  .volume-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--cream-dim);
+    font-size: 10.5px;
+    letter-spacing: .07em;
+    white-space: nowrap;
+  }
+
+  .volume-label svg { width: 14px; height: 14px; opacity: .85; }
+
+  .piano-cabinet {
+    --key-h: clamp(176px, 16vw, 228px);
+    position: relative;
+    margin-top: 16px;
+    padding: 13px 16px 16px;
+    border: 1px solid rgba(255, 255, 255, .09);
+    border-radius: 24px;
+    background:
+      radial-gradient(120% 120% at 0% 0%, rgba(255, 173, 128, .12), transparent 42%),
+      repeating-linear-gradient(92deg, rgba(255, 255, 255, .014) 0 1px, transparent 1px 8px),
+      linear-gradient(145deg, #372629 0%, #20161b 46%, #110c11 100%);
+    box-shadow: 0 30px 70px rgba(0, 0, 0, .46), inset 0 1px 0 rgba(255, 255, 255, .12), inset 0 -1px 0 rgba(0, 0, 0, .7);
+  }
+
+  .cabinet-top {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 12px;
+    padding: 0 8px 9px;
+  }
+
+  .cabinet-brand {
+    color: rgba(227, 178, 110, .8);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: .22em;
+    white-space: nowrap;
+  }
+
+  .cabinet-status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--cream-dim);
+    font-size: 10.5px;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  .cabinet-status strong {
+    color: var(--accent-bright);
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: .02em;
+  }
+
+  .cabinet-status .status-detail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--muted);
+  }
+
+  .status-light {
+    width: 6px;
+    height: 6px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .22);
+  }
+
+  .status-light.is-live {
+    background: var(--accent);
+    box-shadow: 0 0 0 4px rgba(255, 107, 74, .14), 0 0 12px rgba(255, 107, 74, .8);
+    animation: pulseDot 1.2s ease-in-out infinite;
+  }
+
+  .status-light.is-tail { background: var(--gold); box-shadow: 0 0 10px rgba(227, 178, 110, .55); }
+  .status-light.is-auto {
+    background: var(--gold);
+    box-shadow: 0 0 0 4px rgba(227, 178, 110, .14), 0 0 12px rgba(227, 178, 110, .75);
+    animation: pulseDot 1.2s ease-in-out infinite;
+  }
+
+  .keyboard-switch {
+    justify-self: end;
+    display: inline-flex;
+    align-items: stretch;
+    gap: 3px;
+    padding: 3px;
+    border: 1px solid rgba(255, 255, 255, .1);
+    border-radius: 12px;
+    background: rgba(8, 7, 10, .5);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+  }
+
+  .keyboard-switch-btn {
+    appearance: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 84px;
+    padding: 6px 11px 7px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: rgba(241, 231, 220, .55);
+    font: inherit;
+    line-height: 1.15;
+    text-align: left;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease, box-shadow .15s ease;
+  }
+
+  .keyboard-switch-btn span { font-size: 12px; font-weight: 700; letter-spacing: .01em; }
+  .keyboard-switch-btn small {
+    color: rgba(241, 231, 220, .38);
+    font-family: var(--font-mono);
+    font-size: 8.5px;
+    letter-spacing: .03em;
+    white-space: nowrap;
+  }
+
+  .keyboard-switch-btn:hover { background: rgba(255, 255, 255, .06); color: var(--cream); }
+  .keyboard-switch-btn.is-active {
+    background: linear-gradient(180deg, rgba(255, 107, 74, .24), rgba(255, 107, 74, .11));
+    color: var(--cream);
+    box-shadow: inset 0 0 0 1px rgba(255, 137, 100, .45), 0 4px 10px rgba(0, 0, 0, .25);
+  }
+  .keyboard-switch-btn.is-active small { color: var(--gold); }
+  .keyboard-switch-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .keyboard-switch-btn:disabled { opacity: .45; cursor: default; }
+
+  .felt {
+    height: 2px;
+    margin: 0 3px 8px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, transparent, rgba(176, 59, 52, .78) 12%, rgba(176, 59, 52, .78) 88%, transparent);
+    opacity: .68;
+  }
+
+  .keyboard-viewport { position: relative; }
+
+  .keyboard-scroll {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 4px 4px 6px;
+    border-radius: 8px 8px 12px 12px;
+    background: #09070a;
+    box-shadow: inset 0 3px 10px rgba(0, 0, 0, .72);
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, .16) transparent;
+  }
+
+  .keyboard-scroll::-webkit-scrollbar { height: 8px; }
+  .keyboard-scroll::-webkit-scrollbar-track { background: transparent; }
+  .keyboard-scroll::-webkit-scrollbar-thumb { border-radius: 99px; background: rgba(255, 255, 255, .16); }
+
+  .keyboard {
+    --white-count: 52;
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    height: var(--key-h);
+    min-width: 1120px;
+    border-radius: 4px 4px 8px 8px;
+    background: #0b090b;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .key {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: pointer;
+    outline: none;
+  }
+
+  .keyboard { --white-count: 52; }
+
+  .piano-cabinet.is-large-mode { --key-h: clamp(228px, 19vw, 272px); }
+  .keyboard.is-large { min-width: 860px; }
+  .keyboard.is-large .key.white { padding-bottom: 14px; border-radius: 0 0 9px 9px; }
+  .keyboard.is-large .key.white .key-label { font-size: 10.5px; }
+  .keyboard.is-large .key.white.is-c .key-label { font-size: 13px; }
+  .keyboard.is-large .key.black { border-radius: 0 0 8px 8px; }
+
+  .key.white {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 10px;
+    border: 0;
+    border-right: 1px solid rgba(52, 38, 33, .14);
+    border-radius: 0 0 7px 7px;
+    background: linear-gradient(180deg, #fffdf8 0%, #f9f2e6 62%, #e8decd 100%);
+    box-shadow: inset 0 -10px 16px rgba(108, 80, 54, .07), 0 6px 10px rgba(0, 0, 0, .28);
+    transition: background .08s ease, box-shadow .08s ease, transform .06s ease;
+  }
+
+  .key.white:first-child { border-left: 1px solid rgba(52, 38, 33, .08); }
+  .key.white:last-child { border-right: 0; }
+  .key.white:hover { background: linear-gradient(180deg, #fffdf9 0%, #fbf4e9 62%, #efe4d4 100%); }
+
+  .key.white.active {
+    background: linear-gradient(180deg, #ffe9df 0%, #ffd8c4 60%, #f3b090 100%);
+    box-shadow: inset 0 10px 18px rgba(107, 46, 27, .2), inset 0 -2px 0 rgba(255, 255, 255, .25), 0 2px 4px rgba(0, 0, 0, .22);
+    transform: translateY(2px);
+  }
+
+  .key-label {
+    color: rgba(67, 48, 40, .42);
+    font-family: var(--font-mono);
+    font-size: 8.5px;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: .01em;
+    pointer-events: none;
+    transition: color .08s ease;
+  }
+
+  .key.white.is-edge .key-label { color: rgba(67, 48, 40, .55); }
+  .key.white.is-c .key-label { color: var(--accent-ink); font-size: 10px; font-weight: 700; }
+  .key.white.active .key-label { color: rgba(90, 38, 22, 0.7); }
+
+  .key.black {
+    position: absolute;
+    top: 0;
+    z-index: 4;
+    width: calc(100% / var(--white-count) * .62);
+    height: 62%;
+    padding: 0;
+    border: 1px solid rgba(0, 0, 0, .62);
+    border-top: 0;
+    border-radius: 0 0 6px 6px;
+    background: linear-gradient(180deg, #32272e 0%, #1c141b 55%, #0d0a0e 100%);
+    box-shadow: inset 0 -6px 3px rgba(255, 255, 255, .07), inset 0 2px 1px rgba(255, 255, 255, .08), 0 9px 9px rgba(0, 0, 0, .45);
+    transform: translateX(-50%);
+    transition: background .08s ease, box-shadow .08s ease, transform .06s ease;
+  }
+
+  .key.black:hover { background: linear-gradient(180deg, #413039 0%, #261b24 55%, #120d13 100%); }
+
+  .key.black.active {
+    background: linear-gradient(180deg, #5b3944 0%, #2b1c24 60%, #160f14 100%);
+    box-shadow: inset 0 -5px 4px rgba(255, 125, 93, .2), 0 4px 6px rgba(0, 0, 0, .5);
+    transform: translateX(-50%) translateY(2px);
+  }
+
+  .key.white.auto-active {
+    background: linear-gradient(180deg, #fff3da 0%, #ffe2a6 60%, #efc274 100%);
+    box-shadow: inset 0 10px 18px rgba(107, 60, 27, .16), 0 5px 14px rgba(227, 178, 110, .28);
+    transform: translateY(2px);
+  }
+
+  .key.white.auto-active .key-label { color: rgba(97, 49, 23, .75); }
+
+  .key.black.auto-active {
+    background: linear-gradient(180deg, #75552f 0%, #3d2c1b 60%, #1a120b 100%);
+    box-shadow: inset 0 -5px 4px rgba(255, 194, 102, .24), 0 4px 10px rgba(227, 178, 110, .28);
+    transform: translateX(-50%) translateY(2px);
+  }
+
+  .cabinet-lock {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    border-radius: 9px;
+    background: rgba(8, 7, 10, .63);
+    color: var(--cream);
+    font-size: 11.5px;
+    letter-spacing: .03em;
+    pointer-events: none;
+    backdrop-filter: blur(2.5px);
+    -webkit-backdrop-filter: blur(2.5px);
+  }
+
+  .lock-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 4px rgba(255, 107, 74, .16);
+    animation: pulseDot 1.1s ease-in-out infinite;
+  }
+
+  .piano-cabinet.is-locked .cabinet-lock { display: flex; }
+  .piano-cabinet.is-locked .keyboard-scroll { pointer-events: none; }
+
+  .stage-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin-top: 10px;
+    color: rgba(190, 176, 170, .58);
+    font-size: 10px;
+    line-height: 1.55;
+  }
+
+  .stage-foot p { margin: 0; }
+  .swipe-hint {
+    display: none;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border: 1px solid rgba(227, 178, 110, .22);
+    border-radius: 999px;
+    color: var(--gold);
+    font-size: 9.5px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .piano-cabinet.is-scrollable + .stage-foot .swipe-hint { display: inline-flex; }
+  .foot-keys { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+  .foot-keys > span:first-child { margin-right: 3px; color: rgba(190, 176, 170, .72); }
+  .foot-keys i { margin: 0 2px; font-style: normal; color: var(--muted-2); }
+
+  kbd {
+    display: inline-block;
+    min-width: 18px;
+    padding: 2px 4px;
+    border: 1px solid var(--line);
+    border-bottom-color: rgba(0, 0, 0, .5);
+    border-radius: 5px;
+    background: rgba(255, 255, 255, .06);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, .4);
+    color: var(--cream-dim);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    line-height: 1.25;
+    text-align: center;
+  }
+
+  .site-foot {
+    margin-top: 18px;
+    color: rgba(184, 169, 164, .46);
+    font-size: 10px;
+    line-height: 1.5;
+    letter-spacing: .02em;
+    text-align: center;
+  }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 26px;
+    z-index: 50;
+    max-width: calc(100vw - 32px);
+    padding: 11px 18px;
+    border-radius: 999px;
+    background: rgba(248, 240, 228, .97);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, .38);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: center;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 14px);
+    transition: opacity .22s ease, transform .25s ease;
+  }
+
+  .toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+  .toast.is-error { background: rgba(198, 65, 47, .98); color: #fff8ef; }
+
+  /* ---------- manual audio trim modal ---------- */
+  body.is-trimming { overflow: hidden; }
+
+  .trim-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: clamp(14px, 5vh, 42px) 16px;
+    overflow-y: auto;
+    background: rgba(8, 6, 10, .76);
+    backdrop-filter: blur(7px);
+    -webkit-backdrop-filter: blur(7px);
+  }
+
+  .trim-dialog {
+    width: min(760px, 100%);
+    margin: auto 0;
+    padding: 24px 28px 22px;
+    border: 1px solid rgba(255, 248, 236, .58);
+    border-radius: 28px;
+    color: var(--ink);
+    background:
+      radial-gradient(360px 220px at 100% 0%, rgba(255, 107, 74, .18), transparent 70%),
+      linear-gradient(155deg, #f9f2e5 0%, #efe3d1 100%);
+    box-shadow: 0 40px 100px rgba(0, 0, 0, .62), inset 0 1px 0 rgba(255, 255, 255, .75);
+    animation: dialogIn .25s cubic-bezier(.2, .75, .25, 1) both;
+  }
+
+  .trim-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+  }
+
+  .trim-head h2 {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 8px 0 0;
+    font-family: var(--font-display);
+    font-size: clamp(26px, 2.4vw, 34px);
+    font-weight: 600;
+    line-height: 1.12;
+    letter-spacing: .015em;
+  }
+
+  .trim-sample-name {
+    padding: 3px 9px;
+    border: 1px solid rgba(216, 82, 53, .2);
+    border-radius: 999px;
+    background: rgba(255, 107, 74, .12);
+    color: var(--accent-ink);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: .02em;
+  }
+
+  .trim-close {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid rgba(40, 29, 26, .18);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ink);
+    transition: background .2s ease, border-color .2s ease;
+  }
+
+  .trim-close svg { width: 12px; height: 12px; }
+  .trim-close:hover { background: rgba(38, 27, 23, .07); border-color: rgba(40, 29, 26, .34); }
+
+  .trim-desc {
+    max-width: 64ch;
+    margin: 12px 0 16px;
+    color: var(--ink-soft);
+    font-size: 12.5px;
+    line-height: 1.65;
+  }
+
+  .trim-wave {
+    padding: 16px 18px 14px;
+    border-radius: 18px;
+    background: linear-gradient(160deg, #251c25 0%, #161117 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 0 0 1px rgba(255, 255, 255, .06);
+  }
+
+  .trim-track {
+    position: relative;
+    height: 132px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  #trimCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .trim-mask {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 1;
+    background: rgba(8, 7, 10, .6);
+    pointer-events: none;
+  }
+
+  .trim-mask-left { left: 0; width: 0; }
+  .trim-mask-right { right: 0; width: 0; }
+
+  .trim-selection {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    z-index: 2;
+    border-radius: 3px;
+    background: rgba(255, 107, 74, .075);
+    box-shadow: inset 0 0 0 1px rgba(255, 107, 74, .35);
+    pointer-events: none;
+  }
+
+  .trim-handle {
+    position: absolute;
+    top: -9px;
+    bottom: -9px;
+    width: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--accent);
+    cursor: ew-resize;
+    transform: translateX(-50%);
+    touch-action: none;
+    z-index: 4;
+    display: flex;
+    justify-content: center;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .trim-handle:focus-visible { outline: none; }
+
+  .trim-handle-line {
+    position: absolute;
+    top: 9px;
+    bottom: 9px;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--accent-bright);
+    box-shadow: 0 0 10px rgba(255, 107, 74, .4);
+  }
+
+  .trim-handle-knob {
+    position: absolute;
+    top: 0;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    background: var(--cream);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .38);
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+
+  .trim-handle-knob::before,
+  .trim-handle-knob::after {
+    content: "";
+    width: 1.5px;
+    height: 7px;
+    margin: 0 1px;
+    border-radius: 2px;
+    background: rgba(32, 24, 26, .38);
+  }
+
+  .trim-handle:hover .trim-handle-knob,
+  .trim-handle.is-dragging .trim-handle-knob { transform: scale(1.12); }
+  .trim-handle:focus-visible .trim-handle-knob { box-shadow: 0 0 0 4px rgba(255, 107, 74, .22), 0 4px 12px rgba(0, 0, 0, .38); }
+
+  .trim-readouts {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin-top: 12px;
+    color: var(--ink-soft);
+    font-family: var(--font-mono);
+    font-size: 10px;
+  }
+
+  .trim-readouts strong { margin-left: 4px; color: var(--ink); font-size: 12px; font-weight: 700; }
+
+  .trim-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+  }
+
+  .trim-actions-left,
+  .trim-actions-right { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+  .trim-btn {
+    height: 38px;
+    padding: 0 16px;
+    border: 1px solid rgba(40, 29, 26, .18);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background .2s ease, border-color .2s ease, transform .2s ease;
+  }
+
+  .trim-btn:hover:not(:disabled) { background: rgba(38, 27, 23, .07); border-color: rgba(40, 29, 26, .32); }
+  .trim-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+  .trim-btn-primary {
+    border: 0;
+    color: #241817;
+    background: linear-gradient(145deg, #ff8d6f, #ff5f41);
+    box-shadow: 0 8px 18px rgba(211, 75, 45, .28), inset 0 1px 0 rgba(255, 255, 255, .35);
+  }
+
+  .trim-btn-primary:hover:not(:disabled) { background: linear-gradient(145deg, #ff9d83, #ff6b4a); border-color: transparent; transform: translateY(-1px); }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes dialogIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes cardIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @keyframes pulseDot {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(.7); opacity: .55; }
+  }
+
+  @keyframes recPulse {
+    0% { box-shadow: 0 0 0 0 rgba(255, 107, 74, .36), 0 12px 26px rgba(211, 75, 45, .33), inset 0 1px 0 rgba(255, 255, 255, .42); }
+    70% { box-shadow: 0 0 0 13px rgba(255, 107, 74, 0), 0 12px 26px rgba(211, 75, 45, .33), inset 0 1px 0 rgba(255, 255, 255, .42); }
+    100% { box-shadow: 0 0 0 0 rgba(255, 107, 74, 0), 0 12px 26px rgba(211, 75, 45, .33), inset 0 1px 0 rgba(255, 255, 255, .42); }
+  }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 1180px) {
+    .stage-head { flex-direction: column; align-items: stretch; gap: 16px; }
+    .controls-panel { width: 100%; max-width: 620px; }
+    .release-box { width: clamp(220px, 46vw, 360px); }
+    .volume-box { width: 112px; }
+  }
+
+  @media (max-width: 1080px) {
+    .console { grid-template-columns: 1fr; }
+    .library-body { height: 186px; }
+    .rec-main { grid-template-columns: 84px minmax(120px, 170px) minmax(160px, 1fr); }
+  }
+
+  @media (max-width: 980px) {
+    .player-card { flex-direction: column; align-items: stretch; gap: 12px; }
+    .player-lead { min-width: 0; }
+  }
+
+  @media (max-width: 760px) {
+    .page { padding: 0 14px 22px; }
+    .topbar { flex-wrap: wrap; gap: 14px; padding: 18px 0 16px; }
+    .brand-mark { width: 40px; height: 40px; border-radius: 13px; }
+    .brand-name { font-size: 21px; }
+    .brand-sub { font-size: 8px; letter-spacing: .26em; }
+    .topbar-actions { width: 100%; justify-content: space-between; gap: 10px; }
+    .sound-pill { padding: 8px 12px; }
+    .ghost-btn { height: 35px; padding: 0 12px; }
+
+    .recorder-card, .library-card { padding: 20px 18px; border-radius: 22px; }
+    .rec-head { flex-direction: column; gap: 14px; }
+    .ref-picker { text-align: left; }
+    .ref-row { justify-content: flex-start; }
+    .rec-title h2 { font-size: 31px; }
+    .rec-desc { margin: 10px 0 14px; font-size: 12px; }
+    .rec-main { grid-template-columns: 84px minmax(0, 1fr); row-gap: 12px; }
+    .rec-wave-wrap { grid-column: 1 / -1; height: 64px; }
+    .library-head { margin-bottom: 10px; }
+    .library-actions { width: 100%; justify-content: flex-start; margin-left: 0; }
+    .library-body { height: 176px; }
+    .library-empty { min-height: 160px; padding: 12px 14px; }
+    .sample-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .sample-card { padding: 9px 2px 8px 10px; }
+    .sample-head { padding-right: 5px; }
+    .sample-wave { padding-right: 10px; height: 24px; }
+    .sample-foot { padding-right: 10px; gap: 4px; }
+    .sample-detect { font-size: 9.5px; }
+    .pitch-field { font-size: 9px; }
+    .pitch-select { font-size: 10px; padding: 2px 16px 2px 5px; max-width: 58px; }
+    .sample-name-wrap strong { font-size: 12px; }
+    .sample-duration { display: none; }
+    .sample-actions .icon-btn { width: 23px; height: 23px; }
+
+    .player-card { padding: 15px 16px; border-radius: 20px; gap: 10px; }
+    .player-lead h2 { font-size: 21px; }
+    .player-main { flex-wrap: wrap; gap: 10px; }
+    .player-import { order: 1; }
+    .player-transport { order: 2; margin-left: auto; }
+    .player-info { order: 3; flex: 1 1 100%; }
+    .player-meta { gap: 8px; }
+
+    .trim-backdrop { padding: 10px; }
+    .trim-dialog { padding: 20px 16px 18px; border-radius: 22px; }
+    .trim-head h2 { font-size: 26px; }
+    .trim-desc { margin: 10px 0 13px; font-size: 12px; }
+    .trim-wave { padding: 14px 12px 12px; border-radius: 15px; }
+    .trim-track { height: 118px; }
+    .trim-actions { flex-direction: column; align-items: stretch; gap: 8px; }
+    .trim-actions-left, .trim-actions-right { width: 100%; }
+    .trim-btn { flex: 1; padding: 0 10px; }
+    .trim-readouts { gap: 6px 14px; }
+
+    .stage-head { gap: 14px; }
+    .stage-title h2 { font-size: 29px; }
+    .stage-desc { font-size: 11.5px; }
+    .controls-panel { flex-direction: column; gap: 13px; max-width: none; padding: 14px 15px; }
+    .release-box { width: 100%; }
+    .volume-box {
+      width: 100%;
+      flex-direction: row;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 0 0;
+      border-top: 1px solid var(--line);
+      border-left: 0;
+    }
+    .volume-box .range { flex: 1; }
+    .volume-label { flex: 0 0 auto; }
+
+    .piano-cabinet { --key-h: 188px; margin-top: 14px; padding: 11px 10px 13px; border-radius: 21px; }
+    .cabinet-top { grid-template-columns: 1fr auto; gap: 8px; padding: 0 4px 8px; }
+    .keyboard-switch { grid-column: 1 / -1; justify-self: center; }
+    .cabinet-status { justify-self: end; justify-content: flex-end; max-width: 66vw; font-size: 10px; }
+    .cabinet-brand { font-size: 8px; letter-spacing: .16em; }
+    .keyboard { min-width: 1120px; }
+    .stage-foot { flex-direction: column; align-items: flex-start; gap: 7px; margin-top: 10px; }
+    .site-foot { margin-top: 16px; font-size: 9.5px; }
+    .toast { bottom: 18px; font-size: 11.5px; }
+  }
+
+  @media (max-width: 560px) {
+    .foot-keys { display: none; }
+  }
+
+  @media (max-width: 420px) {
+    .pill-label { display: none; }
+    .brand-sub { display: none; }
+    .sound-pill { padding: 8px 11px; }
+    .rec-title h2 { font-size: 29px; }
+    .library-head h2 { font-size: 21px; }
+    .stage-title h2 { font-size: 27px; }
+    .library-empty span { font-size: 10px; }
+  }
+
+  @media (max-width: 360px) {
+    .sample-grid { grid-template-columns: 1fr; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none"><path d="M5 20v-8M10.5 25V7M16 22v-12M21.5 27V5M27 20v-8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+        </span>
+        <div class="brand-copy">
+          <h1 class="brand-name">声纹钢琴</h1>
+          <div class="brand-sub">VOCAL KEYS</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <div class="sound-pill" id="soundPill" title="当前使用的音色">
+          <span class="pill-dot" aria-hidden="true"></span>
+          <span class="pill-label">当前音色</span>
+          <strong id="modeLabel">内置示范音</strong>
+        </div>
+        <button class="ghost-btn" id="stopAllBtn" type="button" title="停止所有正在发声的琴键（Esc）" aria-label="停止全部声音">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="2" fill="currentColor"/></svg>
+          <span>停止全部</span>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="console" aria-label="录制音色与音色库">
+        <article class="recorder-card" id="recorderCard">
+          <div class="rec-head">
+            <div class="rec-title">
+              <p class="kicker ink">01 / 采集音色</p>
+              <h2>大狗！叫！</h2>
+            </div>
+            <div class="ref-picker">
+              <label for="refNote">参考音高</label>
+              <div class="ref-row">
+                <select class="select-light" id="refNote" aria-label="参考音高"></select>
+                <button class="mini-btn" id="refPlayBtn" type="button" title="播放参考音">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.1 3.3 12.4 8l-7.3 4.7V3.3Z" fill="currentColor"/></svg>
+                  <span>听参考音</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <p class="rec-desc">选一个舒服的音高，用任意你能发出的人类/非人类声音持续几秒——无论多么猎奇。系统只识别音高，录音完整保留，可手动裁剪。</p>
+          <div class="rec-main">
+            <div class="rec-button-wrap">
+              <svg class="rec-ring" viewBox="0 0 88 88" aria-hidden="true">
+                <circle class="ring-track" cx="44" cy="44" r="40"></circle>
+                <circle class="ring-progress" id="recRingProgress" cx="44" cy="44" r="40"></circle>
+              </svg>
+              <button class="record-btn" id="recordBtn" type="button" aria-label="开始录音">
+                <svg class="rec-icon rec-icon-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="2.6" width="6" height="11.4" rx="3"></rect>
+                  <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"></path>
+                </svg>
+                <svg class="rec-icon rec-icon-stop" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor"></rect>
+                </svg>
+                <span class="rec-spinner" aria-hidden="true"></span>
+              </button>
+            </div>
+            <div class="rec-readout">
+              <strong id="recStatus" aria-live="polite">点击圆钮开始录音</strong>
+              <span class="rec-timer" id="recTimer">00:00 / 00:08</span>
+              <span class="rec-note">最长 8 秒 · 数量不限</span>
+              <span class="rec-mic-note" id="micNote" title="首次授权后保持连接，离开页面时自动释放">首次录音时请求麦克风权限</span>
+            </div>
+            <div class="rec-wave-wrap" id="recWaveWrap">
+              <canvas id="recWave" aria-hidden="true"></canvas>
+              <span class="wave-placeholder" id="wavePlaceholder">等待你的声音…</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="library-card" id="libraryCard">
+          <div class="library-head">
+            <div>
+              <p class="kicker gold" id="libraryKicker">音色库 / RANDOM SAMPLER</p>
+              <h2>你的声音样本 <span class="count-badge" id="sampleCount">0 段</span></h2>
+            </div>
+            <div class="library-actions">
+              <div class="sample-order" id="sampleOrderSwitch" role="group" aria-label="每次按键抽取样本的顺序">
+                <span class="sample-order-label">取样顺序</span>
+                <div class="sample-order-switch">
+                  <button class="is-active" type="button" data-sample-order="random" aria-pressed="true" title="每次按键随机选择一段采样">随机</button>
+                  <button type="button" data-sample-order="sequential" aria-pressed="false" title="按音色库顺序依次选择采样">顺序</button>
+                </div>
+              </div>
+              <button class="upload-btn" id="uploadAudioBtn" type="button" title="上传本地音频，作为音色库采样（不超过 30 MB、2 分钟）">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M8 10.5V2.4M5.2 5.2 8 2.4l2.8 2.8M3.1 10.8v2.3h9.8v-2.3"></path>
+                </svg>
+                <span id="uploadAudioLabel">上传音频</span>
+              </button>
+              <button class="text-btn" id="clearSamplesBtn" type="button" hidden>清空</button>
+            </div>
+            <input id="audioFileInput" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac,.opus" hidden>
+          </div>
+          <div class="library-body" id="libraryBody"></div>
+        </article>
+      </section>
+
+      <section class="player-card" id="playerCard" aria-label="曲目自动演奏">
+        <div class="player-lead">
+          <p class="kicker gold">AUTO PLAY / 自动演奏</p>
+          <h2>导入你的JSON文件</h2>
+        </div>
+        <div class="player-main">
+          <input id="trackFileInput" type="file" accept=".json,.vks,application/json" hidden>
+          <button class="player-import" id="importTrackBtn" type="button" title="导入 Vocal Keys JSON 曲目文件">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 2.2v7.2M5 6.4l3-3 3 3M3.2 10.5v2.3h9.6v-2.3"></path>
+            </svg>
+            <span>导入曲目</span>
+          </button>
+          <div class="player-info">
+            <div class="player-meta">
+              <strong id="trackTitle">尚未导入曲目</strong>
+              <span id="trackMeta">支持 Vocal Keys JSON 曲目文件</span>
+            </div>
+            <div class="player-timeline">
+              <span id="trackTime">00:00</span>
+              <div class="track-progress" id="trackProgress" role="progressbar" aria-label="曲目播放进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="trackProgressFill"></span></div>
+              <span id="trackDuration">00:00</span>
+            </div>
+          </div>
+          <div class="player-transport">
+            <button class="transport-btn is-primary" id="trackPlayBtn" type="button" aria-label="播放曲目" title="播放曲目" disabled>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.1 3.3 12.4 8l-7.3 4.7V3.3Z" fill="currentColor"/></svg>
+            </button>
+            <button class="transport-btn" id="trackStopBtn" type="button" aria-label="停止曲目" title="停止曲目" disabled>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="2" fill="currentColor"/></svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="stage" id="stage" aria-label="演奏区">
+        <div class="stage-head">
+          <div class="stage-title">
+            <p class="kicker coral">02 / 演奏</p>
+            <h2> </h2>
+            <p class="stage-desc" id="stageDesc">每次按下随机抽取一段采样，移调到琴键音高并循环发声，松开后停止</p>
+          </div>
+          <div class="controls-panel" aria-label="演奏参数">
+            <div class="release-box">
+              <div class="control-label-row">
+                <label for="releaseRange">松键后停止</label>
+                <div class="release-number-wrap">
+                  <input id="releaseNumber" type="number" min="0" max="2000" step="10" value="250" inputmode="numeric" aria-label="延音时长(ms)">
+                  <span>ms</span>
+                </div>
+              </div>
+              <input class="range release-range" id="releaseRange" type="range" min="0" max="2000" step="10" value="250" aria-label="延音时长">
+              <div class="control-hint">音符结束后再保持 x ms，末尾 25 ms 淡出</div>
+            </div>
+            <div class="volume-box">
+              <label class="volume-label" for="volumeRange">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 9.5v5h3.5l4.5 3.8V5.7L7.5 9.5H4Z" fill="currentColor" stroke="none"></path>
+                  <path d="M15 9a4.2 4.2 0 0 1 0 6M17.8 6.4a7.8 7.8 0 0 1 0 11.2"></path>
+                </svg>
+                <span>总音量</span>
+              </label>
+              <input class="range volume-range" id="volumeRange" type="range" min="0" max="100" step="1" value="80" aria-label="总音量">
+            </div>
+          </div>
+        </div>
+
+        <div class="piano-cabinet" id="pianoCabinet">
+          <div class="cabinet-top">
+            <span class="cabinet-brand">VOCAL / KEYS</span>
+            <div class="cabinet-status" id="cabinetStatus" aria-live="polite">
+              <span class="status-light"></span>
+              <span>按住任意琴键</span>
+            </div>
+            <div class="keyboard-switch" id="keyboardSwitch" role="group" aria-label="键盘音域">
+              <button class="keyboard-switch-btn is-active" type="button" data-keyboard-mode="full" aria-pressed="true" title="A0–C8 全键盘，88 键">
+                <span>全键盘</span><small>A0–C8 · 88</small>
+              </button>
+              <button class="keyboard-switch-btn" type="button" data-keyboard-mode="large" aria-pressed="false" title="A2–G5 大键盘，35 键（手动演奏；自动曲目仍按原音域发声）">
+                <span>大键盘</span><small>A2–G5 · 35</small>
+              </button>
+            </div>
+          </div>
+          <div class="felt" aria-hidden="true"></div>
+          <div class="keyboard-viewport">
+            <div class="keyboard-scroll" id="keyboardScroll">
+              <div class="keyboard" id="keyboard" role="group" aria-label="88 键钢琴键盘"></div>
+            </div>
+            <div class="cabinet-lock" aria-hidden="true">
+              <span class="lock-dot"></span>
+              <span>正在采集音色 · 琴键暂时静音</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="stage-foot">
+          <p class="foot-note" id="keyboardFootNote">全 88 键 · 每次按键随机取样、自动移调</p>
+          <p class="swipe-hint" id="keyboardSwipeHint">↔ 左右滑动琴键查看全部 88 键</p>
+          <p class="foot-keys">
+            <span>电脑键盘</span>
+            <kbd>Z</kbd><kbd>S</kbd><kbd>X</kbd><kbd>D</kbd><kbd>C</kbd><kbd>V</kbd><kbd>G</kbd><kbd>B</kbd><kbd>H</kbd><kbd>N</kbd><kbd>J</kbd><kbd>M</kbd>
+            <i>低八度</i><i>·</i>
+            <kbd>Q</kbd><kbd>2</kbd><kbd>W</kbd><kbd>3</kbd><kbd>E</kbd><kbd>R</kbd><kbd>5</kbd><kbd>T</kbd><kbd>6</kbd><kbd>Y</kbd><kbd>7</kbd><kbd>U</kbd><kbd>I</kbd><kbd>9</kbd><kbd>O</kbd><kbd>0</kbd><kbd>P</kbd>
+            <i>高八度</i><i>·</i><kbd>Esc</kbd><i>停止全部</i>
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-foot">录音与导入的曲目只在当前页面内使用，不会上传；刷新页面后会清空。</footer>
+  </div>
+
+  <div class="trim-backdrop" id="trimModal" hidden>
+    <section class="trim-dialog" id="trimDialog" role="dialog" aria-modal="true" aria-labelledby="trimTitle">
+      <div class="trim-head">
+        <div>
+          <p class="kicker ink">手动裁剪 / TRIM</p>
+          <h2 id="trimTitle">裁剪音频 <span class="trim-sample-name" id="trimSampleLabel">人声</span></h2>
+        </div>
+        <button class="trim-close" id="trimCloseBtn" type="button" aria-label="关闭裁剪窗口" title="关闭">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <p class="trim-desc">拖动两侧把手，选出要保留的片段；只有应用裁剪后录音才会缩短。</p>
+      <div class="trim-wave">
+        <div class="trim-track" id="trimTrack">
+          <canvas id="trimCanvas" aria-hidden="true"></canvas>
+          <div class="trim-mask trim-mask-left" id="trimMaskLeft"></div>
+          <div class="trim-mask trim-mask-right" id="trimMaskRight"></div>
+          <div class="trim-selection" id="trimSelection"></div>
+          <button class="trim-handle" id="trimStartHandle" type="button" role="slider" aria-label="裁剪起点" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" title="拖动设置起点，方向键可微调">
+            <span class="trim-handle-line"></span><span class="trim-handle-knob"></span>
+          </button>
+          <button class="trim-handle" id="trimEndHandle" type="button" role="slider" aria-label="裁剪终点" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" title="拖动设置终点，方向键可微调">
+            <span class="trim-handle-line"></span><span class="trim-handle-knob"></span>
+          </button>
+        </div>
+      </div>
+      <div class="trim-readouts">
+        <span>起点 <strong id="trimStartLabel">0.00 s</strong></span>
+        <span>终点 <strong id="trimEndLabel">0.00 s</strong></span>
+        <span>保留 <strong id="trimDurationLabel">0.00 s</strong></span>
+      </div>
+      <div class="trim-actions">
+        <div class="trim-actions-left">
+          <button class="trim-btn" id="trimResetBtn" type="button">还原全长</button>
+          <button class="trim-btn" id="trimPlayBtn" type="button">试听选区</button>
+        </div>
+        <div class="trim-actions-right">
+          <button class="trim-btn" id="trimCancelBtn" type="button">取消</button>
+          <button class="trim-btn trim-btn-primary" id="trimApplyBtn" type="button">应用裁剪</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <div style="position:fixed;inset:0;z-index:99;display:grid;place-items:center;padding:24px;background:#130f14;color:#f8f0e4;text-align:center;">
+      这个页面需要启用 JavaScript 才能录音和弹奏钢琴
+    </div>
+  </noscript>
+
+  <script>
+  (() => {
+    'use strict';
+
+    /* ============================================================
+       constants & helpers
+       ============================================================ */
+    const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const BLACK_PCS = new Set([1, 3, 6, 8, 10]);
+    const LOW_MIDI = 21;            // A0
+    const HIGH_MIDI = 108;          // C8
+    const REF_LOW = 48;             // C3
+    const REF_HIGH = 84;            // C6
+    const SAMPLE_LOW = LOW_MIDI;
+    const SAMPLE_HIGH = HIGH_MIDI;
+    const DEFAULT_REF_MIDI = 60;    // C4
+    const MAX_RECORD_SEC = 8;
+    const MIN_RECORD_MS = 280;
+    const REC_BUFFER_SIZE = 2048;
+    const LIVE_BARS = 72;
+    const MAX_RELEASE_MS = 2000;
+    const DEFAULT_RELEASE_MS = 250;
+    const DEFAULT_VOLUME = 80;
+    const VOICE_LEVEL = 0.85;
+    const LIVE_WAVE_COLOR = '#ff6b4a';
+    const STATIC_WAVE_COLOR = '#c95d43';
+    const TRIM_MIN_SEC = 0.2;
+    const TRACK_LOOKAHEAD = 0.2;
+    const TRACK_MAX_NOTES = 20000;
+    const TRACK_MAX_BYTES = 3 * 1024 * 1024;
+    const KEYBOARD_MODES = {
+      full: { low: LOW_MIDI, high: HIGH_MIDI, name: '全键盘', range: 'A0–C8', count: HIGH_MIDI - LOW_MIDI + 1, ariaLabel: '88 键钢琴键盘' },
+      large: { low: 45, high: 79, name: '大键盘', range: 'A2–G5', count: 35, ariaLabel: 'A2 到 G5 大键盘' }
+    };
+    const KEYBOARD_STORAGE_KEY = 'vocal-keys-keyboard-mode';
+    const SAMPLE_ORDER_STORAGE_KEY = 'vocal-keys-sample-order';
+    const AUDIO_UPLOAD_MAX_BYTES = 30 * 1024 * 1024;
+    const AUDIO_UPLOAD_MAX_SEC = 120;
+
+    const PHYSICAL_MAP = {
+      KeyZ: 48, KeyS: 49, KeyX: 50, KeyD: 51, KeyC: 52, KeyV: 53,
+      KeyG: 54, KeyB: 55, KeyH: 56, KeyN: 57, KeyJ: 58, KeyM: 59,
+      KeyQ: 60, Digit2: 61, KeyW: 62, Digit3: 63, KeyE: 64, KeyR: 65,
+      Digit5: 66, KeyT: 67, Digit6: 68, KeyY: 69, Digit7: 70, KeyU: 71,
+      KeyI: 72, Digit9: 73, KeyO: 74, Digit0: 75, KeyP: 76
+    };
+    const PHYSICAL_LABELS = {
+      KeyZ: 'Z', KeyS: 'S', KeyX: 'X', KeyD: 'D', KeyC: 'C', KeyV: 'V',
+      KeyG: 'G', KeyB: 'B', KeyH: 'H', KeyN: 'N', KeyJ: 'J', KeyM: 'M',
+      KeyQ: 'Q', Digit2: '2', KeyW: 'W', Digit3: '3', KeyE: 'E', KeyR: 'R',
+      Digit5: '5', KeyT: 'T', Digit6: '6', KeyY: 'Y', Digit7: '7', KeyU: 'U',
+      KeyI: 'I', Digit9: '9', KeyO: 'O', Digit0: '0', KeyP: 'P'
+    };
+    const MIDI_TO_PHYSICAL = new Map();
+    for (const [code, midi] of Object.entries(PHYSICAL_MAP)) {
+      if (!MIDI_TO_PHYSICAL.has(midi)) MIDI_TO_PHYSICAL.set(midi, []);
+      MIDI_TO_PHYSICAL.get(midi).push(PHYSICAL_LABELS[code] || code);
+    }
+
+    const ICONS = {
+      play: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.1 3.3 12.4 8l-7.3 4.7V3.3Z" fill="currentColor"/></svg>',
+      close: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+      trim: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5.5V3h2.5M10.5 3H13v2.5M13 10.5V13h-2.5M5.5 13H3v-2.5M5.2 8h5.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      trackPlay: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.1 3.3 12.4 8l-7.3 4.7V3.3Z" fill="currentColor"/></svg>',
+      trackPause: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4.1" y="3.3" width="2.7" height="9.4" rx=".8" fill="currentColor"/><rect x="9.2" y="3.3" width="2.7" height="9.4" rx=".8" fill="currentColor"/></svg>'
+    };
+
+    const $ = (selector, scope = document) => scope.querySelector(selector);
+    const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+    const midiToFreq = midi => 440 * Math.pow(2, (midi - 69) / 12);
+    const midiToName = midi => NOTE_NAMES[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1);
+    const isBlackKey = midi => BLACK_PCS.has(((midi % 12) + 12) % 12);
+    const formatClock = seconds => {
+      const whole = Math.max(0, Math.floor(seconds));
+      return `${String(Math.floor(whole / 60)).padStart(2, '0')}:${String(whole % 60).padStart(2, '0')}`;
+    };
+
+    const els = {
+      page: $('.page'),
+      topbar: $('.topbar'),
+      soundPill: $('#soundPill'),
+      modeLabel: $('#modeLabel'),
+      stopAllBtn: $('#stopAllBtn'),
+      recorderCard: $('#recorderCard'),
+      refNote: $('#refNote'),
+      refPlayBtn: $('#refPlayBtn'),
+      recordBtn: $('#recordBtn'),
+      recRingProgress: $('#recRingProgress'),
+      recStatus: $('#recStatus'),
+      recTimer: $('#recTimer'),
+      micNote: $('#micNote'),
+      recWaveWrap: $('#recWaveWrap'),
+      keyboardScroll: $('#keyboardScroll'),
+      recWave: $('#recWave'),
+      wavePlaceholder: $('#wavePlaceholder'),
+      libraryBody: $('#libraryBody'),
+      sampleCount: $('#sampleCount'),
+      libraryKicker: $('#libraryKicker'),
+      sampleOrderSwitch: $('#sampleOrderSwitch'),
+      sampleOrderButtons: [...document.querySelectorAll('[data-sample-order]')],
+      uploadAudioBtn: $('#uploadAudioBtn'),
+      uploadAudioLabel: $('#uploadAudioLabel'),
+      audioFileInput: $('#audioFileInput'),
+      stageDesc: $('#stageDesc'),
+      clearSamplesBtn: $('#clearSamplesBtn'),
+      releaseRange: $('#releaseRange'),
+      releaseNumber: $('#releaseNumber'),
+      volumeRange: $('#volumeRange'),
+      pianoCabinet: $('#pianoCabinet'),
+      keyboard: $('#keyboard'),
+      keyboardSwitch: $('#keyboardSwitch'),
+      keyboardModeButtons: [...document.querySelectorAll('[data-keyboard-mode]')],
+      keyboardFootNote: $('#keyboardFootNote'),
+      keyboardSwipeHint: $('#keyboardSwipeHint'),
+      cabinetStatus: $('#cabinetStatus'),
+      toast: $('#toast'),
+      playerCard: $('#playerCard'),
+      importTrackBtn: $('#importTrackBtn'),
+      trackFileInput: $('#trackFileInput'),
+      trackTitle: $('#trackTitle'),
+      trackMeta: $('#trackMeta'),
+      trackPlayBtn: $('#trackPlayBtn'),
+      trackStopBtn: $('#trackStopBtn'),
+      trackProgress: $('#trackProgress'),
+      trackProgressFill: $('#trackProgressFill'),
+      trackTime: $('#trackTime'),
+      trackDuration: $('#trackDuration'),
+      trimModal: $('#trimModal'),
+      trimDialog: $('#trimDialog'),
+      trimSampleLabel: $('#trimSampleLabel'),
+      trimCloseBtn: $('#trimCloseBtn'),
+      trimTrack: $('#trimTrack'),
+      trimCanvas: $('#trimCanvas'),
+      trimMaskLeft: $('#trimMaskLeft'),
+      trimMaskRight: $('#trimMaskRight'),
+      trimSelection: $('#trimSelection'),
+      trimStartHandle: $('#trimStartHandle'),
+      trimEndHandle: $('#trimEndHandle'),
+      trimStartLabel: $('#trimStartLabel'),
+      trimEndLabel: $('#trimEndLabel'),
+      trimDurationLabel: $('#trimDurationLabel'),
+      trimResetBtn: $('#trimResetBtn'),
+      trimPlayBtn: $('#trimPlayBtn'),
+      trimCancelBtn: $('#trimCancelBtn'),
+      trimApplyBtn: $('#trimApplyBtn')
+    };
+
+    const keyEls = new Map();
+
+    const state = {
+      samples: [],
+      nextSampleSeq: 1,
+      nextSampleId: 1,
+      releaseMs: DEFAULT_RELEASE_MS,
+      volume: DEFAULT_VOLUME,
+      audio: { ctx: null, comp: null, master: null, demo: null },
+      active: new Map(),        // midi -> currently held voice
+      live: new Set(),          // every audible keyboard voice, including release tails
+      held: new Map(),          // midi -> Set(input token)
+      preview: null,
+      reference: null,
+      keyboardCentered: false,
+      keyboardMode: 'full',
+      sampleOrder: 'random',
+      sampleCursor: 0,
+      uploading: false,
+      mic: { stream: null, pending: null, generation: 0 },
+      nowTimer: 0,
+      toastTimer: 0,
+      player: {
+        track: null,
+        fileName: '',
+        status: 'empty',        // empty | ready | playing | paused | finished
+        startCtx: 0,
+        startBeat: 0,
+        positionBeat: 0,
+        nextNoteIndex: 0,
+        voices: new Set(),
+        timed: [],
+        lit: new Set(),
+        schedulerTimer: 0,
+        raf: 0
+      },
+      trim: {
+        open: false,
+        sampleId: null,
+        full: 0,
+        start: 0,
+        end: 0,
+        peaks: null,
+        dragHandle: null,
+        dragPointer: null,
+        returnFocus: null
+      },
+      record: {
+        state: 'idle',          // idle | requesting | recording | processing
+        referenceMidi: DEFAULT_REF_MIDI,
+        mediaSource: null,
+        processor: null,
+        mute: null,
+        chunks: [],
+        startedAt: 0,
+        elapsed: 0,
+        timer: 0,
+        livePeaks: null,
+        livePeak: 0,
+        drawQueued: false,
+        lastWave: null,
+        lastMessage: '',
+        lastError: false
+      }
+    };
+
+    /* ============================================================
+       audio context + fallback demo timbre
+       ============================================================ */
+
+    function ensureAudio() {
+      if (!state.audio.ctx) {
+        const AudioCtor = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtor) throw new Error('当前浏览器不支持 Web Audio，请使用新版 Chrome、Edge 或 Safari');
+        state.audio.ctx = new AudioCtor();
+        const comp = state.audio.ctx.createDynamicsCompressor();
+        comp.threshold.value = -16;
+        comp.knee.value = 18;
+        comp.ratio.value = 4;
+        comp.attack.value = 0.004;
+        comp.release.value = 0.25;
+        const master = state.audio.ctx.createGain();
+        master.gain.value = (state.volume / 100) * 0.9;
+        comp.connect(master);
+        master.connect(state.audio.ctx.destination);
+        state.audio.comp = comp;
+        state.audio.master = master;
+        state.audio.demo = buildDemoSample();
+      }
+      if (state.audio.ctx.state !== 'running') {
+        try {
+          const resumePromise = state.audio.ctx.resume();
+          if (resumePromise && typeof resumePromise.catch === 'function') resumePromise.catch(() => {});
+        } catch (err) { /* ignore */ }
+      }
+      return state.audio.ctx;
+    }
+
+    function computePeaks(buffer, bins = 48) {
+      const data = buffer.getChannelData(0);
+      const peaks = new Float32Array(bins);
+      const step = data.length / bins;
+      let maxPeak = 0;
+      for (let i = 0; i < bins; i++) {
+        const start = Math.floor(i * step);
+        const end = Math.max(start + 1, Math.min(data.length, Math.floor((i + 1) * step)));
+        let peak = 0;
+        for (let j = start; j < end; j++) {
+          const value = Math.abs(data[j]);
+          if (value > peak) peak = value;
+        }
+        peaks[i] = peak;
+        if (peak > maxPeak) maxPeak = peak;
+      }
+      if (maxPeak > 0) {
+        for (let i = 0; i < bins; i++) peaks[i] /= maxPeak;
+      }
+      return peaks;
+    }
+
+    /* A small, loopable vowel "ah" used only until the first voice is recorded. */
+    function buildDemoSample() {
+      const ctx = state.audio.ctx;
+      const sr = ctx.sampleRate;
+      const f0 = midiToFreq(60);
+      const attack = 0.16;
+      const cycles = Math.max(48, Math.round(0.62 * f0));
+      const sustain = cycles / f0;
+      const total = attack + sustain;
+      const frames = Math.ceil(total * sr);
+      const buffer = ctx.createBuffer(1, frames, sr);
+      const data = buffer.getChannelData(0);
+      const formants = [
+        { f: 760, g: 1, bw: 90 },
+        { f: 1180, g: 0.62, bw: 105 },
+        { f: 2600, g: 0.26, bw: 145 },
+        { f: 3450, g: 0.12, bw: 190 }
+      ];
+      const harmonics = [];
+      for (let k = 1; k * f0 < sr / 2; k++) {
+        const f = k * f0;
+        let weight = 0;
+        for (const formant of formants) {
+          const z = (f - formant.f) / formant.bw;
+          weight += formant.g * Math.exp(-0.5 * z * z);
+        }
+        weight += 0.018;
+        if (weight < 0.004) continue;
+        harmonics.push({ k, amp: weight / Math.pow(k, 0.9) });
+      }
+      let peak = 0;
+      for (let i = 0; i < frames; i++) {
+        const t = i / sr;
+        const phase = 2 * Math.PI * f0 * (t - attack);
+        let sample = 0;
+        for (const harmonic of harmonics) sample += harmonic.amp * Math.sin(harmonic.k * phase);
+        const env = t < attack ? Math.pow(t / attack, 1.45) * (3 - 2 * (t / attack)) : 1;
+        data[i] = sample * env;
+        if (Math.abs(data[i]) > peak) peak = Math.abs(data[i]);
+      }
+      if (peak > 0) {
+        const gain = 0.9 / peak;
+        for (let i = 0; i < frames; i++) data[i] *= gain;
+      }
+      return {
+        id: 'demo',
+        seq: 0,
+        name: '示范音',
+        buffer,
+        loopStart: attack,
+        loopEnd: total,
+        sourceMidi: 60,
+        detectedMidi: 60,
+        detectedCents: 0,
+        confidence: 1,
+        duration: total,
+        peaks: computePeaks(buffer),
+        isDemo: true
+      };
+    }
+
+    /* ============================================================
+       pitch analysis
+       ============================================================ */
+
+    function frameEnvelope(data, sampleRate) {
+      const frameSize = Math.max(64, Math.round(sampleRate * 0.02));
+      const count = Math.floor(data.length / frameSize);
+      const rms = new Float32Array(count);
+      let maxRms = 0;
+      for (let i = 0; i < count; i++) {
+        let sum = 0;
+        const start = i * frameSize;
+        for (let j = 0; j < frameSize; j++) {
+          const value = data[start + j];
+          sum += value * value;
+        }
+        const value = Math.sqrt(sum / frameSize);
+        rms[i] = value;
+        if (value > maxRms) maxRms = value;
+      }
+      return { rms, frameSize, maxRms };
+    }
+
+    /* YIN-style fundamental-frequency estimation on a few steady frames. */
+    function detectPitch(data, sampleRate) {
+      const length = data.length;
+      const windowSize = Math.min(2048, length);
+      if (windowSize < 512) return null;
+
+      const fMin = 65;
+      const fMax = 1100;
+      const minTau = Math.max(2, Math.floor(sampleRate / fMax));
+      const maxTau = Math.floor(Math.min(windowSize * 0.82, sampleRate / fMin));
+      if (maxTau <= minTau + 2) return null;
+
+      /* Recordings keep their leading/trailing silence, so locate the active
+         region first and place pitch-analysis windows inside it. */
+      const envelope = frameEnvelope(data, sampleRate);
+      if (envelope.maxRms < 1e-4) return null;
+      const activeGate = envelope.maxRms * 0.22;
+      let firstActive = -1;
+      let lastActive = -1;
+      for (let i = 0; i < envelope.rms.length; i++) {
+        if (envelope.rms[i] >= activeGate) {
+          if (firstActive === -1) firstActive = i;
+          lastActive = i;
+        }
+      }
+      if (firstActive === -1) return null;
+
+      const maxStart = Math.max(0, length - windowSize);
+      const activeStart = firstActive * envelope.frameSize;
+      const activeEnd = (lastActive + 1) * envelope.frameSize;
+      const startLow = clamp(activeStart - windowSize / 2, 0, maxStart);
+      const startHigh = clamp(activeEnd - windowSize / 2, 0, maxStart);
+      const frames = [];
+      const frameCount = 11;
+      let maxRms = 0;
+      for (let k = 0; k < frameCount; k++) {
+        const start = Math.round(startLow + (startHigh - startLow) * (k / (frameCount - 1)));
+        let sum = 0;
+        for (let i = 0; i < windowSize; i++) {
+          const value = data[start + i];
+          sum += value * value;
+        }
+        const rms = Math.sqrt(sum / windowSize);
+        frames.push({ start, rms });
+        if (rms > maxRms) maxRms = rms;
+      }
+      if (maxRms < 1e-4) return null;
+
+      const estimates = [];
+      const difference = new Float64Array(maxTau + 1);
+      const cmnd = new Float32Array(maxTau + 1);
+
+      for (const frame of frames) {
+        if (frame.rms < maxRms * 0.25) continue;
+        for (let tau = 1; tau <= maxTau; tau++) {
+          let sum = 0;
+          const limit = windowSize - tau;
+          for (let j = 0; j < limit; j++) {
+            const diff = data[frame.start + j] - data[frame.start + j + tau];
+            sum += diff * diff;
+          }
+          difference[tau] = sum;
+        }
+        let running = 0;
+        cmnd[0] = 1;
+        for (let tau = 1; tau <= maxTau; tau++) {
+          running += difference[tau];
+          cmnd[tau] = running > 1e-12 ? (difference[tau] * tau / running) : 1;
+        }
+
+        let bestTau = -1;
+        for (let tau = minTau; tau <= maxTau; tau++) {
+          if (cmnd[tau] < 0.1) {
+            if (tau === maxTau || cmnd[tau] <= cmnd[tau + 1]) {
+              bestTau = tau;
+              break;
+            }
+          }
+        }
+        if (bestTau === -1) {
+          let best = Infinity;
+          for (let tau = minTau; tau <= maxTau; tau++) {
+            if (cmnd[tau] < best) {
+              best = cmnd[tau];
+              bestTau = tau;
+            }
+          }
+        }
+        if (bestTau < 0) continue;
+        const confidence = 1 - cmnd[bestTau];
+        if (confidence < 0.35) continue;
+
+        let refinedTau = bestTau;
+        if (bestTau > minTau && bestTau < maxTau) {
+          const y0 = cmnd[bestTau - 1];
+          const y1 = cmnd[bestTau];
+          const y2 = cmnd[bestTau + 1];
+          const denom = y0 - 2 * y1 + y2;
+          if (Math.abs(denom) > 1e-8) {
+            const delta = (y0 - y2) / (2 * denom);
+            if (delta > -1 && delta < 1) refinedTau += delta;
+          }
+        }
+        const frequency = sampleRate / refinedTau;
+        if (frequency >= fMin && frequency <= fMax) {
+          estimates.push({ freq: frequency, confidence, rms: frame.rms });
+        }
+      }
+      if (!estimates.length) return null;
+
+      /* Pick the consistent pitch cluster with the most accumulated confidence.
+         This rejects stray harmonic/octave estimates from individual frames. */
+      let chosenCluster = null;
+      let chosenScore = -1;
+      for (const seed of estimates) {
+        const cluster = estimates.filter(item => Math.abs(1200 * Math.log2(item.freq / seed.freq)) < 50);
+        const score = cluster.reduce((sum, item) => sum + item.confidence * item.confidence, 0);
+        if (score > chosenScore || (score === chosenScore && chosenCluster && cluster.length > chosenCluster.length)) {
+          chosenScore = score;
+          chosenCluster = cluster;
+        }
+      }
+      if (!chosenCluster) return null;
+      chosenCluster.sort((a, b) => a.freq - b.freq);
+      const median = chosenCluster[Math.floor(chosenCluster.length / 2)];
+      const confidence = chosenCluster.reduce((sum, item) => sum + item.confidence, 0) / chosenCluster.length;
+      return { freq: median.freq, confidence, frames: chosenCluster.length };
+    }
+
+    function createMonoBuffer(data, sampleRate) {
+      const buffer = state.audio.ctx.createBuffer(1, data.length, sampleRate);
+      if (typeof buffer.copyToChannel === 'function') buffer.copyToChannel(data, 0);
+      else buffer.getChannelData(0).set(data);
+      return buffer;
+    }
+
+    /* Build a click-free sustain loop from a mono clip. The clip's full length is
+       always kept; only the loop boundary is crossfaded. */
+    function buildLoopBuffer(clip, sampleRate) {
+      const clipDuration = clip.length / sampleRate;
+      if (clipDuration < 0.12) throw new Error('音频太短，无法生成循环');
+
+      let loopStartTime = Math.min(Math.max(clipDuration * 0.30, 0.09), 0.22);
+      loopStartTime = Math.min(loopStartTime, clipDuration * 0.55);
+      let loopStartSample = Math.round(loopStartTime * sampleRate);
+      const loopEndSample = clip.length;
+      loopStartSample = clamp(loopStartSample, 1, Math.max(1, loopEndSample - 8));
+
+      const finalData = clip.slice();
+      const total = finalData.length;
+      const loopStart = Math.min(loopStartSample, total - 4);
+      const fadeFrames = Math.min(
+        Math.round(0.045 * sampleRate),
+        Math.floor(loopStart * 0.8),
+        Math.floor((total - loopStart) * 0.25)
+      );
+      if (fadeFrames >= 8) {
+        for (let i = 0; i < fadeFrames; i++) {
+          const tailIndex = total - fadeFrames + i;
+          const sourceIndex = loopStart - fadeFrames + i;
+          const mix = (i + 0.5) / fadeFrames;
+          finalData[tailIndex] = finalData[tailIndex] * (1 - mix) + finalData[sourceIndex] * mix;
+        }
+      }
+
+      const fadeInFrames = Math.min(Math.round(0.006 * sampleRate), Math.floor(loopStart * 0.6));
+      if (fadeInFrames > 1) {
+        for (let i = 0; i < fadeInFrames; i++) finalData[i] *= (i + 1) / fadeInFrames;
+      }
+
+      let peak = 0;
+      for (let i = 0; i < total; i++) {
+        const value = Math.abs(finalData[i]);
+        if (value > peak) peak = value;
+      }
+      if (peak < 1e-6) throw new Error('音频音量太小，无法生成循环');
+      const normalize = 0.9 / peak;
+      for (let i = 0; i < total; i++) finalData[i] *= normalize;
+
+      const buffer = createMonoBuffer(finalData, sampleRate);
+      return {
+        buffer,
+        loopStart: loopStart / sampleRate,
+        loopEnd: buffer.duration,
+        duration: buffer.duration,
+        peaks: computePeaks(buffer)
+      };
+    }
+
+    /* Keep the complete recording: analyze its pitch and build a loopable buffer
+       without removing leading/trailing silence. Only manual cropping shortens it. */
+    function processRecordedAudio(raw, sampleRate, referenceMidi, inputKind = 'record') {
+      if (raw.length / sampleRate < MIN_RECORD_MS / 1000) {
+        throw new Error(inputKind === 'upload' ? '音频太短，请选择至少 0.3 秒的音频' : '录音太短，请至少保持 0.3 秒');
+      }
+
+      let mean = 0;
+      for (let i = 0; i < raw.length; i++) mean += raw[i];
+      mean /= raw.length;
+      const clean = new Float32Array(raw.length);
+      for (let i = 0; i < raw.length; i++) clean[i] = raw[i] - mean;
+
+      const envelope = frameEnvelope(clean, sampleRate);
+      if (envelope.maxRms < 0.0008) {
+        throw new Error(inputKind === 'upload' ? '这个音频里没有可用的声音，请换一个文件' : '没有捕捉到声音，请靠近麦克风再试一次');
+      }
+
+      const detection = detectPitch(clean, sampleRate);
+
+      const rawBuffer = createMonoBuffer(clean, sampleRate);
+      const built = buildLoopBuffer(clean, sampleRate);
+      let sourceMidi = referenceMidi;
+      let detectedMidi = null;
+      let detectedCents = null;
+      let confidence = 0;
+      let detectedFreq = null;
+      if (detection && detection.confidence >= 0.45) {
+        const exactMidi = 69 + 12 * Math.log2(detection.freq / 440);
+        const nearest = Math.round(exactMidi);
+        if (Number.isFinite(exactMidi) && nearest >= SAMPLE_LOW && nearest <= SAMPLE_HIGH) {
+          sourceMidi = exactMidi;
+          detectedMidi = nearest;
+          detectedCents = Math.round((exactMidi - nearest) * 100);
+          confidence = detection.confidence;
+          detectedFreq = detection.freq;
+        }
+      }
+
+      return {
+        buffer: built.buffer,
+        loopStart: built.loopStart,
+        loopEnd: built.loopEnd,
+        rawBuffer,
+        cropStart: 0,
+        cropEnd: built.duration,
+        sourceMidi,
+        detectedMidi,
+        detectedCents,
+        confidence,
+        detectedFreq,
+        duration: built.duration,
+        peaks: built.peaks
+      };
+    }
+
+    /* ============================================================
+       recorder UI + microphone capture
+       ============================================================ */
+
+    function micErrorMessage(error) {
+      const name = error && error.name;
+      if (name === 'NotAllowedError' || name === 'SecurityError') {
+        return '麦克风权限被拒绝，请在浏览器地址栏允许后再试';
+      }
+      if (name === 'AbortError') return '录音请求已取消';
+      if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return '没有找到可用的麦克风';
+      if (name === 'NotReadableError' || name === 'TrackStartError') return '麦克风正被其他程序占用，请关闭后重试';
+      if (name === 'OverconstrainedError') return '麦克风不支持当前的录音设置';
+      return '无法启动麦克风，请检查设备、浏览器权限以及打开方式';
+    }
+
+    function hasLiveMicrophone() {
+      const stream = state.mic.stream;
+      return Boolean(stream && stream.getAudioTracks().some(track => track.readyState === 'live'));
+    }
+
+    function onMicTrackEnded() {
+      if (!hasLiveMicrophone()) state.mic.stream = null;
+      if (state.record.state === 'recording') stopRecording();
+      else updateRecordUI();
+    }
+
+    /* Acquire the microphone once and keep the stream alive for all later takes. */
+    async function ensureMicrophoneStream() {
+      if (hasLiveMicrophone()) return state.mic.stream;
+      state.mic.stream = null;
+      if (state.mic.pending) return state.mic.pending;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('当前环境无法访问麦克风。请使用支持录音的浏览器，并通过 localhost 或 HTTPS 打开页面。');
+      }
+      const generation = state.mic.generation;
+      const request = (async () => {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: { ideal: false },
+            noiseSuppression: { ideal: false },
+            autoGainControl: { ideal: false }
+          }
+        });
+        if (state.mic.generation !== generation) {
+          stream.getTracks().forEach(track => { try { track.stop(); } catch (err) { /* ignore */ } });
+          const aborted = new Error('录音请求已取消');
+          aborted.name = 'AbortError';
+          throw aborted;
+        }
+        state.mic.stream = stream;
+        stream.getTracks().forEach(track => {
+          track.addEventListener('ended', onMicTrackEnded, { once: true });
+        });
+        return stream;
+      })();
+      state.mic.pending = request;
+      try {
+        return await request;
+      } finally {
+        if (state.mic.pending === request) state.mic.pending = null;
+      }
+    }
+
+    function releaseMicrophone() {
+      const stream = state.mic.stream;
+      state.mic.generation++;
+      state.mic.stream = null;
+      state.mic.pending = null;
+      if (!stream) return;
+      stream.getTracks().forEach(track => {
+        track.removeEventListener('ended', onMicTrackEnded);
+        try { track.stop(); } catch (err) { /* ignore */ }
+      });
+    }
+
+    function formatPitchReadout(sample) {
+      const base = clamp(Math.round(sample.sourceMidi), SAMPLE_LOW, SAMPLE_HIGH);
+      if (sample.detectedMidi !== null && sample.detectedMidi !== undefined) {
+        const cents = sample.detectedCents || 0;
+        return `识别 ${midiToName(sample.detectedMidi)}${cents === 0 ? '' : ` ${cents > 0 ? '+' : ''}${cents}¢`}`;
+      }
+      return `按参考音 ${midiToName(base)}`;
+    }
+
+    function currentPitchName(sample) {
+      return sample.detectedMidi !== null && sample.detectedMidi !== undefined
+        ? midiToName(sample.detectedMidi)
+        : midiToName(clamp(Math.round(sample.sourceMidi), SAMPLE_LOW, SAMPLE_HIGH));
+    }
+
+    function isInstrumentLocked() {
+      return state.record.state !== 'idle';
+    }
+
+    function setRingProgress(progress) {
+      const circle = els.recRingProgress;
+      if (!circle) return;
+      const radius = circle.r.baseVal.value;
+      const circumference = 2 * Math.PI * radius;
+      circle.style.strokeDasharray = String(circumference);
+      circle.style.strokeDashoffset = String(circumference * (1 - clamp(progress, 0, 1)));
+    }
+
+    function syncRecorderWaveVisibility() {
+      const rec = state.record;
+      const showPlaceholder = rec.state === 'requesting' || (rec.state === 'idle' && !rec.lastWave);
+      els.recWaveWrap.classList.toggle('has-wave', !showPlaceholder);
+    }
+
+    function updateCaptureUI() {
+      const rec = state.record;
+      const st = rec.state;
+      const locked = st !== 'idle';
+      document.body.classList.toggle('is-capturing', locked);
+      els.pianoCabinet.classList.toggle('is-locked', locked);
+      els.libraryBody.inert = locked;
+      els.libraryBody.style.pointerEvents = locked ? 'none' : '';
+      els.clearSamplesBtn.disabled = locked;
+      els.refNote.disabled = locked;
+      els.refPlayBtn.disabled = locked;
+      for (const button of els.keyboardModeButtons) button.disabled = locked;
+      els.keyboardSwitch.classList.toggle('is-locked', locked);
+      const uploadBusy = Boolean(state.uploading);
+      els.uploadAudioBtn.disabled = locked || uploadBusy;
+      els.uploadAudioBtn.classList.toggle('is-busy', uploadBusy);
+      els.uploadAudioBtn.setAttribute('aria-busy', uploadBusy ? 'true' : 'false');
+      els.uploadAudioLabel.textContent = uploadBusy ? '处理中…' : '上传音频';
+      els.audioFileInput.disabled = locked || uploadBusy;
+      for (const button of els.sampleOrderButtons) button.disabled = locked;
+      els.sampleOrderSwitch.classList.toggle('is-locked', locked);
+      els.recorderCard.classList.toggle('is-recording', st === 'recording');
+      els.recordBtn.classList.toggle('is-recording', st === 'recording');
+      els.recordBtn.classList.toggle('is-busy', st === 'requesting' || st === 'processing');
+      els.recordBtn.disabled = st === 'requesting' || st === 'processing' || state.uploading;
+
+      const labels = {
+        idle: '开始录音，最长 8 秒',
+        requesting: '正在请求麦克风权限',
+        recording: '停止录音并保存',
+        processing: '正在整理录音'
+      };
+      els.recordBtn.setAttribute('aria-label', labels[st]);
+      els.recordBtn.title = labels[st];
+
+      if (locked) {
+        const message = st === 'recording'
+          ? '正在采集你的声音…'
+          : st === 'processing'
+            ? '正在分析声音…'
+            : '等待麦克风权限…';
+        els.cabinetStatus.innerHTML = `<span class="status-light is-live"></span><span>${message}</span>`;
+      }
+      updatePlayerUI();
+    }
+
+    function updateRecordUI() {
+      const rec = state.record;
+      const st = rec.state;
+      els.recStatus.classList.remove('is-error');
+      if (st === 'recording') {
+        els.recStatus.textContent = '正在录音 · 保持长音';
+        els.recTimer.textContent = `${formatClock(rec.elapsed)} / ${formatClock(MAX_RECORD_SEC)}`;
+      } else if (st === 'requesting') {
+        els.recStatus.textContent = '请在浏览器弹窗中允许使用麦克风…';
+        els.recTimer.textContent = `--:-- / ${formatClock(MAX_RECORD_SEC)}`;
+      } else if (st === 'processing') {
+        els.recStatus.textContent = '正在识别人声与音高…';
+        els.recTimer.textContent = `${formatClock(rec.elapsed)} / ${formatClock(MAX_RECORD_SEC)}`;
+      } else {
+        els.recStatus.textContent = rec.lastMessage || '点击圆钮开始录音';
+        if (rec.lastError) els.recStatus.classList.add('is-error');
+        els.recTimer.textContent = `00:00 / ${formatClock(MAX_RECORD_SEC)}`;
+      }
+      const micReady = hasLiveMicrophone();
+      els.micNote.textContent = micReady ? '麦克风已连接 · 可连续录制' : '首次录音时请求麦克风权限';
+      els.micNote.classList.toggle('is-ready', micReady);
+      setRingProgress(st === 'recording' ? rec.elapsed / MAX_RECORD_SEC : 0);
+      syncRecorderWaveVisibility();
+      updateCaptureUI();
+    }
+
+    function updateRecordTimer() {
+      const rec = state.record;
+      if (rec.state !== 'recording') return;
+      const elapsed = (performance.now() - rec.startedAt) / 1000;
+      rec.elapsed = Math.min(elapsed, MAX_RECORD_SEC);
+      els.recTimer.textContent = `${formatClock(rec.elapsed)} / ${formatClock(MAX_RECORD_SEC)}`;
+      setRingProgress(rec.elapsed / MAX_RECORD_SEC);
+      if (elapsed >= MAX_RECORD_SEC) stopRecording();
+    }
+
+    function combineChunks(chunks) {
+      let total = 0;
+      for (const chunk of chunks) total += chunk.length;
+      const result = new Float32Array(total);
+      let offset = 0;
+      for (const chunk of chunks) {
+        result.set(chunk, offset);
+        offset += chunk.length;
+      }
+      return result;
+    }
+
+    function cleanupCapture() {
+      const rec = state.record;
+      if (rec.timer) {
+        window.clearInterval(rec.timer);
+        rec.timer = 0;
+      }
+      if (rec.processor) {
+        rec.processor.onaudioprocess = null;
+        try { rec.processor.disconnect(); } catch (err) { /* ignore */ }
+        rec.processor = null;
+      }
+      if (rec.mediaSource) {
+        try { rec.mediaSource.disconnect(); } catch (err) { /* ignore */ }
+        rec.mediaSource = null;
+      }
+      if (rec.mute) {
+        try { rec.mute.disconnect(); } catch (err) { /* ignore */ }
+        rec.mute = null;
+      }
+      /* The microphone stream stays open for the next take. */
+    }
+
+    function handleAudioProcess(event) {
+      const rec = state.record;
+      if (rec.state !== 'recording') return;
+      const input = event.inputBuffer.getChannelData(0);
+      if (!input) return;
+      rec.chunks.push(new Float32Array(input));
+
+      let sum = 0;
+      for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
+      const rms = Math.sqrt(sum / input.length);
+      rec.livePeak = Math.max(rms, rec.livePeak * 0.995);
+      const normalized = rec.livePeak > 0.0001
+        ? Math.pow(clamp(rms / rec.livePeak, 0, 1), 0.62)
+        : 0;
+      if (rec.livePeaks) {
+        rec.livePeaks.copyWithin(0, 1);
+        rec.livePeaks[rec.livePeaks.length - 1] = normalized;
+      }
+
+      if (!rec.drawQueued) {
+        rec.drawQueued = true;
+        window.requestAnimationFrame(() => {
+          rec.drawQueued = false;
+          if (rec.state === 'recording') drawBars(els.recWave, rec.livePeaks, LIVE_WAVE_COLOR);
+        });
+      }
+    }
+
+    async function startRecording() {
+      const rec = state.record;
+      if (rec.state !== 'idle') return;
+      if (state.uploading) {
+        showToast('音频正在处理，请稍候再录音', true);
+        return;
+      }
+
+      let ctx;
+      try {
+        ctx = ensureAudio();
+      } catch (err) {
+        const message = err && err.message ? err.message : '音频引擎启动失败';
+        rec.lastError = true;
+        rec.lastMessage = message;
+        updateRecordUI();
+        showToast(message, true);
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        const message = '当前环境无法访问麦克风，请使用支持录音的浏览器，并通过 localhost 或 HTTPS 打开页面。';
+        rec.lastError = true;
+        rec.lastMessage = message;
+        updateRecordUI();
+        showToast(message, true);
+        return;
+      }
+
+      stopTrackPlayback(true, true);
+      stopAllSound(true);
+      rec.lastError = false;
+      rec.lastMessage = '';
+      rec.lastWave = null;
+      rec.referenceMidi = Number(els.refNote.value) || DEFAULT_REF_MIDI;
+      rec.elapsed = 0;
+      rec.livePeaks = new Float32Array(LIVE_BARS);
+      rec.livePeak = 0;
+      rec.drawQueued = false;
+      rec.state = 'requesting';
+      els.wavePlaceholder.textContent = '请在弹窗中允许使用麦克风…';
+      updateRecordUI();
+      drawBars(els.recWave, null, STATIC_WAVE_COLOR);
+
+      let stream;
+      try {
+        stream = await ensureMicrophoneStream();
+      } catch (err) {
+        const message = err && err.name ? micErrorMessage(err) : (err && err.message ? err.message : '无法启动麦克风，请重试或更换浏览器。');
+        if (rec.state === 'requesting') {
+          rec.state = 'idle';
+          rec.lastError = true;
+          rec.lastMessage = message;
+          els.wavePlaceholder.textContent = '等待你的声音…';
+          updateRecordUI();
+          drawBars(els.recWave, null, STATIC_WAVE_COLOR);
+          setNowPlayingIdle();
+        }
+        showToast(message, true);
+        return;
+      }
+
+      if (rec.state !== 'requesting') return;
+
+      try {
+        try { await ctx.resume(); } catch (err) { /* ignore */ }
+        const mediaSource = ctx.createMediaStreamSource(stream);
+        const processor = ctx.createScriptProcessor(REC_BUFFER_SIZE, 1, 1);
+        const mute = ctx.createGain();
+        mute.gain.value = 0;
+        processor.onaudioprocess = handleAudioProcess;
+        mediaSource.connect(processor);
+        processor.connect(mute);
+        mute.connect(ctx.destination);
+
+        rec.mediaSource = mediaSource;
+        rec.processor = processor;
+        rec.mute = mute;
+        rec.chunks = [];
+        rec.startedAt = performance.now();
+        rec.elapsed = 0;
+        rec.state = 'recording';
+        rec.timer = window.setInterval(updateRecordTimer, 100);
+        els.wavePlaceholder.textContent = '等待你的声音…';
+        updateRecordUI();
+        drawBars(els.recWave, rec.livePeaks, LIVE_WAVE_COLOR);
+      } catch (err) {
+        try { cleanupCapture(); } catch (cleanupError) { /* ignore */ }
+        rec.state = 'idle';
+        rec.lastError = true;
+        rec.lastMessage = '无法启动录音，请重试或更换浏览器。';
+        rec.lastWave = null;
+        updateRecordUI();
+        drawBars(els.recWave, null, STATIC_WAVE_COLOR);
+        setNowPlayingIdle();
+        showToast(rec.lastMessage, true);
+      }
+    }
+
+    function stopRecording() {
+      const rec = state.record;
+      if (rec.state !== 'recording') return;
+      rec.elapsed = Math.min(MAX_RECORD_SEC, (performance.now() - rec.startedAt) / 1000);
+      rec.state = 'processing';
+      cleanupCapture();
+      const data = combineChunks(rec.chunks);
+      rec.chunks = [];
+      const sr = state.audio.ctx ? state.audio.ctx.sampleRate : 48000;
+      rec.elapsed = data.length / sr;
+      updateRecordUI();
+      window.setTimeout(() => finalizeRecording(data), 60);
+    }
+
+    function addPreparedSample(prepared, prefix, origin) {
+      const sequence = state.nextSampleSeq;
+      const sample = {
+        id: `sample-${state.nextSampleId++}`,
+        seq: sequence,
+        name: `${prefix} ${String(sequence).padStart(2, '0')}`,
+        origin,
+        ...prepared
+      };
+      state.samples.push(sample);
+      state.nextSampleSeq++;
+      return sample;
+    }
+
+    function finalizeRecording(data) {
+      const rec = state.record;
+      if (rec.state !== 'processing') return;
+      const sampleRate = state.audio.ctx.sampleRate;
+
+      try {
+        const prepared = processRecordedAudio(data, sampleRate, rec.referenceMidi);
+        const sample = addPreparedSample(prepared, '人声', 'record');
+
+        const pitchName = currentPitchName(sample);
+        const suffix = prepared.detectedMidi === null ? '（参考音）' : '';
+        rec.state = 'idle';
+        rec.lastError = false;
+        rec.lastMessage = `已收入音色库 · ${pitchName}${suffix}`;
+        rec.lastWave = prepared.peaks;
+        rec.elapsed = 0;
+        rec.livePeaks = null;
+        els.wavePlaceholder.textContent = '等待你的声音…';
+        updateRecordUI();
+        renderLibrary(true);
+        drawBars(els.recWave, rec.lastWave, STATIC_WAVE_COLOR);
+        setNowPlayingIdle();
+        showToast(`已收入音色库 · ${pitchName}${suffix}`);
+      } catch (err) {
+        const message = err && err.message ? err.message : '录音处理失败，请再试一次';
+        rec.state = 'idle';
+        rec.lastError = true;
+        rec.lastMessage = message;
+        rec.lastWave = null;
+        rec.elapsed = 0;
+        rec.livePeaks = null;
+        els.wavePlaceholder.textContent = '等待你的声音…';
+        updateRecordUI();
+        drawBars(els.recWave, null, STATIC_WAVE_COLOR);
+        setNowPlayingIdle();
+        showToast(message, true);
+      }
+    }
+
+    async function importAudioFile(file) {
+      if (!file) return;
+      if (state.uploading || isInstrumentLocked()) {
+        els.audioFileInput.value = '';
+        return;
+      }
+      if (file.size > AUDIO_UPLOAD_MAX_BYTES) {
+        showToast('音频文件过大，请选择不超过 30 MB 的文件', true);
+        els.audioFileInput.value = '';
+        return;
+      }
+
+      state.uploading = true;
+      updateCaptureUI();
+      try {
+        const ctx = ensureAudio();
+        stopTrackPlayback(true, true);
+        stopAllSound(true);
+
+        const arrayBuffer = await file.arrayBuffer();
+        const decoded = await ctx.decodeAudioData(arrayBuffer);
+        if (decoded.duration < MIN_RECORD_MS / 1000) {
+          throw new Error('音频太短，请选择至少 0.3 秒的音频');
+        }
+        if (decoded.duration > AUDIO_UPLOAD_MAX_SEC) {
+          throw new Error('音频太长，请选择不超过 2 分钟的音频');
+        }
+
+        const length = decoded.length;
+        const mono = new Float32Array(length);
+        const channelCount = decoded.numberOfChannels;
+        for (let channel = 0; channel < channelCount; channel++) {
+          const channelData = decoded.getChannelData(channel);
+          for (let i = 0; i < length; i++) mono[i] += channelData[i];
+        }
+        if (channelCount > 1) {
+          for (let i = 0; i < length; i++) mono[i] /= channelCount;
+        }
+
+        const referenceMidi = Number(els.refNote.value) || DEFAULT_REF_MIDI;
+        const prepared = processRecordedAudio(mono, decoded.sampleRate, referenceMidi, 'upload');
+        const sample = addPreparedSample(prepared, '上传', 'upload');
+        const pitchName = currentPitchName(sample);
+        const suffix = prepared.detectedMidi === null ? '（参考音）' : '';
+        renderLibrary(true);
+        setNowPlayingIdle();
+        showToast(`已上传《${file.name}》· ${pitchName}${suffix}`);
+      } catch (err) {
+        const decodeFailure = err && (err.name === 'EncodingError' || err.name === 'NotSupportedError');
+        const message = decodeFailure
+          ? '无法解码这个音频文件，请换一个 MP3、WAV、M4A 或 OGG 文件'
+          : (err && err.message ? err.message : '上传音频失败，请再试一次');
+        showToast(message, true);
+      } finally {
+        state.uploading = false;
+        updateCaptureUI();
+        els.audioFileInput.value = '';
+      }
+    }
+
+    /* ============================================================
+       recorder waveform canvas
+       ============================================================ */
+
+    function setupCanvas(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width < 2 || rect.height < 2) return null;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const width = Math.round(rect.width * dpr);
+      const height = Math.round(rect.height * dpr);
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      const context = canvas.getContext('2d');
+      if (!context) return null;
+      context.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { context, width: rect.width, height: rect.height };
+    }
+
+    function drawBars(canvas, peaks, color, baselineColor = 'rgba(42, 30, 26, .12)') {
+      const view = setupCanvas(canvas);
+      if (!view) return;
+      const { context, width, height } = view;
+      context.clearRect(0, 0, width, height);
+
+      const center = height / 2;
+      context.fillStyle = baselineColor;
+      context.fillRect(0, center, width, 1);
+
+      if (!peaks || !peaks.length) return;
+      const count = peaks.length;
+      const step = width / count;
+      const barWidth = Math.max(1.5, Math.min(4.5, step * 0.56));
+      context.fillStyle = color;
+
+      for (let i = 0; i < count; i++) {
+        const raw = Number(peaks[i]);
+        const value = Number.isFinite(raw) ? clamp(raw, 0, 1) : 0;
+        const half = Math.max(1.2, value * height * 0.42);
+        const x = i * step + (step - barWidth) / 2;
+        const y = center - half;
+        if (typeof context.roundRect === 'function') {
+          context.beginPath();
+          context.roundRect(x, y, barWidth, half * 2, Math.min(barWidth / 2, half));
+          context.fill();
+        } else {
+          context.fillRect(x, y, barWidth, half * 2);
+        }
+      }
+    }
+
+    function refreshRecorderWave() {
+      const rec = state.record;
+      if (rec.state === 'recording') {
+        drawBars(els.recWave, rec.livePeaks, LIVE_WAVE_COLOR);
+      } else if (rec.lastWave) {
+        drawBars(els.recWave, rec.lastWave, STATIC_WAVE_COLOR);
+      } else {
+        drawBars(els.recWave, null, STATIC_WAVE_COLOR);
+      }
+    }
+
+    function drawLiveWave() {
+      if (state.record.state === 'recording') drawBars(els.recWave, state.record.livePeaks, LIVE_WAVE_COLOR);
+    }
+
+    /* ============================================================
+       library rendering
+       ============================================================ */
+
+    function waveformSvg(peaks, bars = 48) {
+      const width = 200;
+      const height = 30;
+      const count = peaks.length || bars;
+      const values = peaks.length
+        ? peaks
+        : Array.from({ length: bars }, (_, i) => 0.2 + 0.65 * Math.abs(Math.sin(i * 0.37)) * (0.55 + 0.45 * Math.sin(i * 0.15 + 1)));
+      const step = width / count;
+      const barWidth = Math.max(1.2, step * 0.58);
+      let rects = '';
+      for (let i = 0; i < count; i++) {
+        const value = Math.pow(clamp(Number(values[i]) || 0, 0, 1), 0.8);
+        const barHeight = Math.max(1.2, value * height * 0.94);
+        const x = i * step + (step - barWidth) / 2;
+        const y = (height - barHeight) / 2;
+        rects += `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${barWidth.toFixed(2)}" height="${barHeight.toFixed(2)}" rx="${Math.min(barWidth / 2, 1.4).toFixed(2)}"></rect>`;
+      }
+      return `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true"><g fill="currentColor">${rects}</g></svg>`;
+    }
+
+    function pitchOptionsHtml(selectedMidi) {
+      let html = '';
+      for (let midi = SAMPLE_LOW; midi <= SAMPLE_HIGH; midi++) {
+        html += `<option value="${midi}"${midi === selectedMidi ? ' selected' : ''}>${midiToName(midi)}</option>`;
+      }
+      return html;
+    }
+
+    function emptyLibraryHtml() {
+      const wave = waveformSvg(new Float32Array(0), 48);
+      return `<div class="library-empty">
+        <div class="empty-wave">${wave}</div>
+        <p>还没有你的声音</p>
+        <span>录下或上传第一段后，琴键会自动切换成你的音色；每次按下${state.sampleOrder === 'sequential' ? '按顺序' : '随机'}抽取一段并移调</span>
+      </div>`;
+    }
+
+    function sampleCardHtml(sample) {
+      const base = clamp(Math.round(sample.sourceMidi), SAMPLE_LOW, SAMPLE_HIGH);
+      const pitchText = formatPitchReadout(sample);
+      return `<article class="sample-card" data-id="${sample.id}">
+        <div class="sample-head">
+          <div class="sample-name-wrap">
+            <strong>${sample.name}</strong>
+            <span class="sample-duration">${sample.duration.toFixed(1)}s</span>
+          </div>
+          <div class="sample-actions">
+            <button class="icon-btn sample-trim" data-action="trim" type="button" aria-label="裁剪 ${sample.name}" title="裁剪音频">${ICONS.trim}</button>
+            <button class="icon-btn sample-play" data-action="preview" type="button" aria-label="完整试听 ${sample.name}" title="完整试听">${ICONS.play}</button>
+            <button class="icon-btn sample-delete" data-action="delete" type="button" aria-label="删除 ${sample.name}" title="删除">${ICONS.close}</button>
+          </div>
+        </div>
+        <div class="sample-wave" aria-hidden="true">${waveformSvg(sample.peaks)}</div>
+        <div class="sample-foot">
+          <span class="sample-detect" title="${pitchText}">${pitchText}</span>
+          <label class="pitch-field" title="这段录音的基准音高，可手动校正">
+            <span>基准</span>
+            <select class="pitch-select" data-action="pitch" aria-label="${sample.name} 的基准音高">${pitchOptionsHtml(base)}</select>
+          </label>
+        </div>
+      </article>`;
+    }
+
+    function updateMode() {
+      const count = state.samples.length;
+      if (count > 0) {
+        els.modeLabel.textContent = `你的声音 · ${count} 段`;
+        els.soundPill.classList.add('is-user');
+      } else {
+        els.modeLabel.textContent = '内置示范音';
+        els.soundPill.classList.remove('is-user');
+      }
+    }
+
+    function renderLibrary(scrollToNewest = false) {
+      const previousScroll = els.libraryBody.scrollTop;
+      els.sampleCount.textContent = `${state.samples.length} 段`;
+      els.clearSamplesBtn.hidden = state.samples.length === 0;
+
+      if (state.samples.length === 0) {
+        els.libraryBody.innerHTML = emptyLibraryHtml();
+      } else {
+        els.libraryBody.innerHTML = `<div class="sample-grid">${state.samples.map(sampleCardHtml).join('')}</div>`;
+      }
+      updateMode();
+      els.libraryBody.inert = isInstrumentLocked();
+      els.clearSamplesBtn.disabled = isInstrumentLocked();
+      els.libraryBody.scrollTop = scrollToNewest ? els.libraryBody.scrollHeight : previousScroll;
+    }
+
+    function findSample(id) {
+      return state.samples.find(sample => sample.id === id) || null;
+    }
+
+    function previewSampleById(id) {
+      if (isInstrumentLocked()) return;
+      const sample = findSample(id);
+      if (!sample) return;
+      const hold = Math.max(0.05, sample.duration - 0.28);
+      startAudition(sample, sample.sourceMidi, hold, 'preview', false);
+    }
+
+    function removeSample(id) {
+      if (isInstrumentLocked()) return;
+      const index = state.samples.findIndex(sample => sample.id === id);
+      if (index < 0) return;
+      const [removed] = state.samples.splice(index, 1);
+      stopTrackPlayback(true, true);
+      stopAllSound(true);
+      if (state.samples.length === 0) {
+        state.nextSampleSeq = 1;
+        state.sampleCursor = 0;
+        state.record.lastWave = null;
+        els.wavePlaceholder.textContent = '等待你的声音…';
+        updateRecordUI();
+        drawBars(els.recWave, null, STATIC_WAVE_COLOR);
+      }
+      renderLibrary();
+      setNowPlayingIdle();
+      showToast(`已删除 ${removed.name}`);
+    }
+
+    function clearLibrary() {
+      if (isInstrumentLocked() || state.samples.length === 0) return;
+      if (!window.confirm('确定清空全部音频样本吗？此操作无法撤销。')) return;
+      const count = state.samples.length;
+      state.samples = [];
+      state.nextSampleSeq = 1;
+      state.sampleCursor = 0;
+      state.record.lastWave = null;
+      els.wavePlaceholder.textContent = '等待你的声音…';
+      stopTrackPlayback(true, true);
+      stopAllSound(true);
+      updateRecordUI();
+      renderLibrary();
+      drawBars(els.recWave, null, STATIC_WAVE_COLOR);
+      setNowPlayingIdle();
+      showToast(`已清空 ${count} 段音频样本。`);
+    }
+
+    /* ============================================================
+       manual audio trim editor
+       ============================================================ */
+
+    function drawTrimWaveform() {
+      if (!state.trim.open || !state.trim.peaks) return;
+      drawBars(els.trimCanvas, state.trim.peaks, '#ff7a5c', 'rgba(255, 255, 255, .12)');
+    }
+
+    function updateTrimUI() {
+      const trim = state.trim;
+      if (!trim.open) return;
+      const full = trim.full || 1;
+      const startPct = clamp(trim.start / full * 100, 0, 100);
+      const endPct = clamp(trim.end / full * 100, 0, 100);
+      els.trimSelection.style.left = `${startPct}%`;
+      els.trimSelection.style.width = `${Math.max(0, endPct - startPct)}%`;
+      els.trimMaskLeft.style.width = `${startPct}%`;
+      els.trimMaskRight.style.width = `${100 - endPct}%`;
+      els.trimStartHandle.style.left = `${startPct}%`;
+      els.trimEndHandle.style.left = `${endPct}%`;
+      els.trimStartLabel.textContent = `${trim.start.toFixed(2)} s`;
+      els.trimEndLabel.textContent = `${trim.end.toFixed(2)} s`;
+      els.trimDurationLabel.textContent = `${(trim.end - trim.start).toFixed(2)} s`;
+
+      const minGap = Math.min(TRIM_MIN_SEC, trim.full);
+      const selected = trim.end - trim.start;
+      els.trimStartHandle.setAttribute('aria-valuemin', '0');
+      els.trimStartHandle.setAttribute('aria-valuemax', Math.max(0, trim.end - minGap).toFixed(2));
+      els.trimStartHandle.setAttribute('aria-valuenow', trim.start.toFixed(2));
+      els.trimStartHandle.setAttribute('aria-valuetext', `起点 ${trim.start.toFixed(2)} 秒`);
+      els.trimEndHandle.setAttribute('aria-valuemin', Math.min(trim.full, trim.start + minGap).toFixed(2));
+      els.trimEndHandle.setAttribute('aria-valuemax', trim.full.toFixed(2));
+      els.trimEndHandle.setAttribute('aria-valuenow', trim.end.toFixed(2));
+      els.trimEndHandle.setAttribute('aria-valuetext', `终点 ${trim.end.toFixed(2)} 秒`);
+
+      els.trimApplyBtn.disabled = selected < minGap - 1e-6;
+      els.trimPlayBtn.disabled = selected < minGap - 1e-6;
+      els.trimResetBtn.disabled = trim.start <= 0.0005 && trim.end >= trim.full - 0.0005;
+    }
+
+    function setTrimHandleTime(which, seconds) {
+      const trim = state.trim;
+      if (!trim.open || !Number.isFinite(seconds)) return;
+      const full = trim.full;
+      const minGap = Math.min(TRIM_MIN_SEC, full);
+      let next = Number(seconds);
+      if (which === 'start') next = clamp(next, 0, Math.max(0, trim.end - minGap));
+      else next = clamp(next, Math.min(full, trim.start + minGap), full);
+      next = clamp(Math.round(next * 1000) / 1000, 0, full);
+      trim[which] = next;
+      stopPreview();
+      updateTrimUI();
+    }
+
+    function trimTimeFromPointer(clientX) {
+      const rect = els.trimTrack.getBoundingClientRect();
+      if (rect.width <= 0) return null;
+      return clamp((clientX - rect.left) / rect.width, 0, 1) * state.trim.full;
+    }
+
+    function beginTrimHandleDrag(which, event) {
+      if (!state.trim.open) return;
+      if (event.button !== undefined && event.button !== 0) return;
+      event.preventDefault();
+      state.trim.dragHandle = which;
+      state.trim.dragPointer = event.pointerId;
+      event.currentTarget.classList.add('is-dragging');
+      try { event.currentTarget.setPointerCapture(event.pointerId); } catch (err) { /* ignore */ }
+      const time = trimTimeFromPointer(event.clientX);
+      if (time !== null) setTrimHandleTime(which, time);
+    }
+
+    function moveTrimHandleDrag(event) {
+      const trim = state.trim;
+      if (!trim.open || trim.dragPointer !== event.pointerId) return;
+      event.preventDefault();
+      const time = trimTimeFromPointer(event.clientX);
+      if (time !== null) setTrimHandleTime(trim.dragHandle, time);
+    }
+
+    function endTrimHandleDrag(event) {
+      const trim = state.trim;
+      if (trim.dragPointer !== event.pointerId) return;
+      event.currentTarget.classList.remove('is-dragging');
+      try { event.currentTarget.releasePointerCapture(event.pointerId); } catch (err) { /* ignore */ }
+      trim.dragPointer = null;
+      trim.dragHandle = null;
+    }
+
+    function nudgeTrimHandle(which, event) {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      event.stopPropagation();
+      const step = event.shiftKey ? 0.1 : 0.01;
+      const direction = event.key === 'ArrowRight' ? 1 : -1;
+      setTrimHandleTime(which, state.trim[which] + direction * step);
+    }
+
+    function openTrimModal(sample, triggerEl) {
+      if (!sample || !sample.rawBuffer || isInstrumentLocked() || state.trim.open) return;
+      stopTrackPlayback(true, true);
+      stopAllSound(true);
+
+      const full = sample.rawBuffer.duration;
+      const trim = state.trim;
+      trim.open = true;
+      trim.sampleId = sample.id;
+      trim.full = full;
+      trim.start = clamp(Number.isFinite(sample.cropStart) ? sample.cropStart : 0, 0, full);
+      trim.end = clamp(Number.isFinite(sample.cropEnd) ? sample.cropEnd : full, trim.start, full);
+      const minGap = Math.min(TRIM_MIN_SEC, full);
+      if (trim.end - trim.start < minGap) {
+        trim.start = 0;
+        trim.end = full;
+      }
+      trim.peaks = computePeaks(sample.rawBuffer, 180);
+      trim.dragHandle = null;
+      trim.dragPointer = null;
+      trim.returnFocus = triggerEl || null;
+
+      const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+      document.body.classList.add('is-trimming');
+      if (scrollbarWidth > 0) document.body.style.paddingRight = `${scrollbarWidth}px`;
+      els.page.inert = true;
+      els.trimSampleLabel.textContent = sample.name;
+      els.trimModal.hidden = false;
+      els.trimModal.scrollTop = 0;
+      updateTrimUI();
+      window.requestAnimationFrame(() => {
+        drawTrimWaveform();
+        try { els.trimCloseBtn.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
+      });
+    }
+
+    function closeTrimModal(options = {}) {
+      const trim = state.trim;
+      if (!trim.open) return;
+      stopPreview();
+      const returnFocus = options.focusEl || trim.returnFocus;
+      trim.open = false;
+      trim.dragHandle = null;
+      trim.dragPointer = null;
+      trim.sampleId = null;
+      trim.peaks = null;
+      trim.returnFocus = null;
+      els.trimModal.hidden = true;
+      document.body.classList.remove('is-trimming');
+      document.body.style.paddingRight = '';
+      els.page.inert = false;
+      if (returnFocus && returnFocus.isConnected) {
+        window.requestAnimationFrame(() => {
+          try { returnFocus.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
+        });
+      }
+    }
+
+    function resetTrimSelection() {
+      if (!state.trim.open) return;
+      state.trim.start = 0;
+      state.trim.end = state.trim.full;
+      updateTrimUI();
+    }
+
+    function auditionTrimSelection() {
+      const trim = state.trim;
+      if (!trim.open) return;
+      const sample = findSample(trim.sampleId);
+      if (!sample || !sample.rawBuffer) return;
+      const sampleRate = sample.rawBuffer.sampleRate;
+      const startSample = Math.round(trim.start * sampleRate);
+      const endSample = Math.round(trim.end * sampleRate);
+      try {
+        const data = sample.rawBuffer.getChannelData(0).slice(startSample, endSample);
+        const built = buildLoopBuffer(data, sampleRate);
+        const temp = {
+          ...sample,
+          buffer: built.buffer,
+          loopStart: built.loopStart,
+          loopEnd: built.loopEnd,
+          duration: built.duration,
+          peaks: built.peaks
+        };
+        startAudition(temp, sample.sourceMidi, Math.max(0.05, temp.duration - 0.28), 'preview', false);
+      } catch (err) {
+        showToast(err && err.message ? err.message : '这个片段太短，无法试听', true);
+      }
+    }
+
+    function applyTrimSelection() {
+      const trim = state.trim;
+      if (!trim.open) return;
+      const sample = findSample(trim.sampleId);
+      if (!sample || !sample.rawBuffer) {
+        closeTrimModal();
+        return;
+      }
+      const minGap = Math.min(TRIM_MIN_SEC, trim.full);
+      if (trim.end - trim.start < minGap - 1e-6) {
+        showToast('保留片段太短', true);
+        return;
+      }
+      const sampleRate = sample.rawBuffer.sampleRate;
+      const startSample = Math.round(trim.start * sampleRate);
+      const endSample = Math.round(trim.end * sampleRate);
+      try {
+        const data = sample.rawBuffer.getChannelData(0).slice(startSample, endSample);
+        const built = buildLoopBuffer(data, sampleRate);
+        stopPreview();
+        sample.buffer = built.buffer;
+        sample.loopStart = built.loopStart;
+        sample.loopEnd = built.loopEnd;
+        sample.duration = built.duration;
+        sample.peaks = built.peaks;
+        sample.cropStart = trim.start;
+        sample.cropEnd = trim.end;
+        renderLibrary(false);
+        const card = els.libraryBody.querySelector(`.sample-card[data-id="${sample.id}"]`);
+        const focusEl = card ? card.querySelector('.sample-trim') : null;
+        closeTrimModal({ focusEl });
+        setNowPlayingIdle();
+        showToast(`${sample.name} 已裁剪为 ${(trim.end - trim.start).toFixed(2)} 秒`);
+      } catch (err) {
+        showToast(err && err.message ? err.message : '裁剪失败，请换一个片段再试', true);
+      }
+    }
+
+    /* ============================================================
+       auditions (preview / reference tone)
+       ============================================================ */
+
+    function setLoopPoints(source, sample) {
+      const duration = sample.buffer.duration;
+      const end = Math.min(sample.loopEnd, duration);
+      const start = Math.max(0, Math.min(sample.loopStart, Math.max(0, end - 0.01)));
+      source.loop = true;
+      source.loopStart = start;
+      source.loopEnd = Math.max(start + 0.005, end);
+    }
+
+    function silenceGain(param, now, fade) {
+      try {
+        if (typeof param.cancelAndHoldAtTime === 'function') {
+          param.cancelAndHoldAtTime(now);
+        } else {
+          const current = param.value;
+          param.cancelScheduledValues(now);
+          param.setValueAtTime(current, now);
+        }
+        param.linearRampToValueAtTime(0, now + fade);
+      } catch (err) {
+        try { param.value = 0; } catch (innerError) { /* ignore */ }
+      }
+    }
+
+    function stopPreview() {
+      const voice = state.preview;
+      if (!voice) return;
+      state.preview = null;
+      if (state.audio.ctx) {
+        const now = state.audio.ctx.currentTime;
+        silenceGain(voice.gain.gain, now, 0.02);
+        try { voice.source.stop(now + 0.045); } catch (err) { /* ignore */ }
+      }
+    }
+
+    function stopReferenceTone() {
+      const voice = state.reference;
+      if (!voice) return;
+      state.reference = null;
+      if (state.audio.ctx) {
+        const now = state.audio.ctx.currentTime;
+        silenceGain(voice.gain.gain, now, 0.02);
+        try { voice.source.stop(now + 0.045); } catch (err) { /* ignore */ }
+      }
+    }
+
+    function startAudition(sample, targetMidi, holdSeconds, kind, loop = true) {
+      if (isInstrumentLocked()) return;
+      let ctx;
+      try {
+        ctx = ensureAudio();
+      } catch (err) {
+        showToast(err && err.message ? err.message : '音频引擎启动失败', true);
+        return;
+      }
+      if (state.player.status === 'playing') pauseTrackPlayback();
+      stopPreview();
+      stopReferenceTone();
+
+      const startAt = ctx.currentTime + 0.015;
+      try {
+        const source = ctx.createBufferSource();
+        source.buffer = sample.buffer;
+        if (loop) setLoopPoints(source, sample);
+        else source.loop = false;
+        source.playbackRate.value = Math.pow(2, (targetMidi - sample.sourceMidi) / 12);
+        const gain = ctx.createGain();
+        gain.gain.value = VOICE_LEVEL;
+        source.connect(gain);
+        gain.connect(state.audio.comp);
+        gain.gain.setValueAtTime(VOICE_LEVEL, startAt);
+        gain.gain.setValueAtTime(VOICE_LEVEL, startAt + holdSeconds);
+        gain.gain.linearRampToValueAtTime(0, startAt + holdSeconds + 0.28);
+        source.start(startAt, 0);
+        source.stop(startAt + holdSeconds + 0.3);
+        const voice = { source, gain };
+        source.onended = () => {
+          if (state[kind] === voice) state[kind] = null;
+        };
+        state[kind] = voice;
+      } catch (err) {
+        showToast('试听失败，请再试一次', true);
+      }
+    }
+
+    function playReferenceTone() {
+      if (isInstrumentLocked()) return;
+      const targetMidi = Number(els.refNote.value) || DEFAULT_REF_MIDI;
+      ensureDemoMaybe();
+      if (!state.audio.demo) return;
+      startAudition(state.audio.demo, targetMidi, 1.05, 'reference');
+    }
+
+    function ensureDemoMaybe() {
+      try {
+        ensureAudio();
+      } catch (err) {
+        showToast(err && err.message ? err.message : '音频引擎启动失败', true);
+      }
+    }
+
+    /* ============================================================
+       imported track player (automatic performance)
+       ============================================================ */
+
+    function parseTrackNoteValue(value) {
+      if (typeof value === 'number') return Number.isFinite(value) ? Math.round(value) : null;
+      if (typeof value !== 'string') return null;
+      const text = value.trim();
+      if (/^-?\d+$/.test(text)) return Number(text);
+      const match = /^([A-Ga-g])([#b♯♭]?)(-?\d+)$/.exec(text);
+      if (!match) return null;
+      const letter = match[1].toUpperCase();
+      const semitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[letter];
+      const accidental = match[2] === '#' || match[2] === '♯' ? 1 : (match[2] === 'b' || match[2] === '♭' ? -1 : 0);
+      const octave = Number(match[3]);
+      if (!Number.isFinite(semitones) || !Number.isFinite(octave)) return null;
+      return 12 * (octave + 1) + semitones + accidental;
+    }
+
+    function cleanTrackText(value, fallback, maxLength = 120) {
+      if (typeof value !== 'string') return fallback;
+      const text = value.replace(/\s+/g, ' ').trim();
+      return text ? text.slice(0, maxLength) : fallback;
+    }
+
+    function normalizeTrackData(data, fileName = '') {
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        throw new Error('这不是有效的曲目文件：需要 JSON 对象');
+      }
+      if (data.format && data.format !== 'vocal-keys-track') {
+        throw new Error('不支持的曲目格式：请使用 Vocal Keys JSON 曲目文件');
+      }
+      if (!Array.isArray(data.notes)) {
+        throw new Error('曲目文件缺少 notes 音符列表');
+      }
+      if (data.notes.length > TRACK_MAX_NOTES) {
+        throw new Error(`曲目音符过多（上限 ${TRACK_MAX_NOTES.toLocaleString()} 个）`);
+      }
+
+      const fallbackTitle = fileName.replace(/\.(json|vks)$/i, '').replace(/[-_]+/g, ' ').trim() || '未命名曲目';
+      const title = cleanTrackText(data.title, fallbackTitle, 100);
+      const subtitle = cleanTrackText(data.subtitle, '', 140);
+      const composer = cleanTrackText(data.composer, '佚名', 80);
+      const description = cleanTrackText(data.description, '', 400);
+      const tempoValue = Number(data.tempo);
+      const tempo = Number.isFinite(tempoValue) ? clamp(tempoValue, 20, 300) : 90;
+      let timeSignature = '4/4';
+      if (typeof data.timeSignature === 'string' && data.timeSignature.trim()) {
+        timeSignature = data.timeSignature.trim().slice(0, 12);
+      } else if (Array.isArray(data.timeSignature) && data.timeSignature.length >= 2) {
+        timeSignature = `${data.timeSignature[0]}/${data.timeSignature[1]}`;
+      }
+
+      const notes = [];
+      let skipped = 0;
+      let outOfRange = 0;
+      for (const raw of data.notes) {
+        if (!raw || typeof raw !== 'object') {
+          skipped++;
+          continue;
+        }
+        const t = Number(raw.t);
+        const d = Number(raw.d);
+        const midi = parseTrackNoteValue(raw.n);
+        if (!Number.isFinite(t) || t < 0 || !Number.isFinite(d) || d <= 0 || midi === null) {
+          skipped++;
+          continue;
+        }
+        if (midi < SAMPLE_LOW || midi > SAMPLE_HIGH) {
+          outOfRange++;
+          continue;
+        }
+        let velocity = raw.v === undefined ? 0.85 : Number(raw.v);
+        if (!Number.isFinite(velocity)) velocity = 0.85;
+        notes.push({
+          t: Math.round(t * 1000) / 1000,
+          d: Math.max(0.001, Math.round(d * 1000) / 1000),
+          midi: Math.round(midi),
+          v: clamp(velocity, 0.1, 1)
+        });
+      }
+      if (!notes.length) {
+        throw new Error('曲目中没有可演奏的音符（音域需要在 A0–C8 之间）');
+      }
+      notes.sort((a, b) => (a.t - b.t) || (a.midi - b.midi));
+      const noteEnd = notes.reduce((latest, note) => Math.max(latest, note.t + note.d), 0);
+      const declared = Number(data.totalBeats);
+      const totalBeats = Number.isFinite(declared) && declared >= noteEnd ? declared : noteEnd;
+
+      return {
+        title,
+        subtitle,
+        composer,
+        description,
+        tempo,
+        timeSignature,
+        totalBeats,
+        notes,
+        skipped,
+        outOfRange,
+        fileName
+      };
+    }
+
+    function getCurrentTrackBeat() {
+      const p = state.player;
+      if (!p.track) return 0;
+      if (p.status === 'playing' && state.audio.ctx) {
+        const secondsPerBeat = 60 / p.track.tempo;
+        const raw = p.startBeat + Math.max(0, (state.audio.ctx.currentTime - p.startCtx) / secondsPerBeat);
+        return clamp(raw, 0, p.track.totalBeats);
+      }
+      return clamp(p.positionBeat, 0, p.track.totalBeats);
+    }
+
+    function updatePlayerProgressUI() {
+      const p = state.player;
+      if (!p.track) {
+        els.trackProgressFill.style.width = '0%';
+        els.trackTime.textContent = '00:00';
+        els.trackDuration.textContent = '00:00';
+        els.trackProgress.setAttribute('aria-valuenow', '0');
+        return;
+      }
+      const totalBeats = p.track.totalBeats;
+      const currentBeat = getCurrentTrackBeat();
+      const currentSeconds = currentBeat * 60 / p.track.tempo;
+      const totalSeconds = totalBeats * 60 / p.track.tempo;
+      const percent = totalBeats > 0 ? clamp(currentBeat / totalBeats * 100, 0, 100) : 0;
+      els.trackProgressFill.style.width = `${percent}%`;
+      const timeText = formatClock(Math.round(currentSeconds));
+      if (els.trackTime.textContent !== timeText) els.trackTime.textContent = timeText;
+      const totalText = formatClock(Math.round(totalSeconds));
+      if (els.trackDuration.textContent !== totalText) els.trackDuration.textContent = totalText;
+      els.trackProgress.setAttribute('aria-valuenow', String(Math.round(percent)));
+    }
+
+    function updatePlayerUI() {
+      const p = state.player;
+      const track = p.track;
+      const locked = isInstrumentLocked();
+
+      els.playerCard.classList.toggle('is-playing', p.status === 'playing');
+      els.playerCard.classList.toggle('is-paused', p.status === 'paused');
+      els.playerCard.classList.toggle('has-track', Boolean(track));
+
+      els.importTrackBtn.disabled = locked;
+      els.trackFileInput.disabled = locked;
+      els.trackPlayBtn.disabled = !track || locked;
+      els.trackStopBtn.disabled = !track || locked || p.status === 'empty' || p.status === 'ready';
+
+      if (track) {
+        els.trackTitle.textContent = track.title;
+        els.trackMeta.textContent = `${track.composer} · ${track.timeSignature} · ♩ = ${track.tempo}`;
+        els.trackTitle.title = track.description || track.title;
+        els.trackMeta.title = track.subtitle || track.title;
+      } else {
+        els.trackTitle.textContent = '尚未导入曲目';
+        els.trackMeta.textContent = '支持 Vocal Keys JSON 曲目文件';
+        els.trackTitle.title = '';
+        els.trackMeta.title = '';
+      }
+
+      let playLabel = '播放曲目';
+      if (p.status === 'playing') {
+        playLabel = '暂停曲目';
+        els.trackPlayBtn.innerHTML = ICONS.trackPause;
+      } else {
+        if (p.status === 'paused') playLabel = '继续播放曲目';
+        else if (p.status === 'finished') playLabel = '从头播放曲目';
+        els.trackPlayBtn.innerHTML = ICONS.trackPlay;
+      }
+      els.trackPlayBtn.setAttribute('aria-label', playLabel);
+      els.trackPlayBtn.title = playLabel;
+      els.trackStopBtn.title = '停止曲目';
+      updatePlayerProgressUI();
+    }
+
+    function setPlayerCabinetStatus(kind) {
+      if (isInstrumentLocked() || state.trim.open) return;
+      const p = state.player;
+      if (!p.track) return;
+      let text;
+      let lightClass;
+      if (kind === 'playing') {
+        text = `自动演奏 · ${p.track.title}`;
+        lightClass = 'is-auto';
+      } else if (kind === 'paused') {
+        text = `已暂停 · ${p.track.title}`;
+        lightClass = 'is-tail';
+      } else if (kind === 'finished') {
+        text = `演奏完毕 · ${p.track.title}`;
+        lightClass = 'is-tail';
+      } else {
+        return;
+      }
+      const light = document.createElement('span');
+      light.className = `status-light ${lightClass}`;
+      const label = document.createElement('span');
+      label.textContent = text;
+      els.cabinetStatus.replaceChildren(light, label);
+    }
+
+    function setKeyAutoActive(midi, active) {
+      const el = keyEls.get(midi);
+      if (el) el.classList.toggle('auto-active', active);
+    }
+
+    function clearAutoKeyHighlights() {
+      for (const el of keyEls.values()) el.classList.remove('auto-active');
+      state.player.lit.clear();
+    }
+
+    function updateAutoKeyHighlights() {
+      const p = state.player;
+      const ctx = state.audio.ctx;
+      if (!ctx || p.status !== 'playing') return;
+      const now = ctx.currentTime;
+      const nextLit = new Set();
+      for (const item of p.timed) {
+        if (item.startWhen <= now + 0.004 && now < item.endWhen) nextLit.add(item.midi);
+      }
+      for (const midi of p.lit) {
+        if (!nextLit.has(midi)) setKeyAutoActive(midi, false);
+      }
+      for (const midi of nextLit) {
+        if (!p.lit.has(midi)) setKeyAutoActive(midi, true);
+      }
+      p.lit = nextLit;
+      if (p.timed.length > 64) p.timed = p.timed.filter(item => item.endWhen > now - 0.5);
+    }
+
+    function findFirstTrackNoteIndex(beat) {
+      const notes = state.player.track ? state.player.track.notes : [];
+      let lower = 0;
+      let upper = notes.length;
+      while (lower < upper) {
+        const middle = (lower + upper) >> 1;
+        if (notes[middle].t < beat - 1e-6) lower = middle + 1;
+        else upper = middle;
+      }
+      return lower;
+    }
+
+    function schedulePlayerNote(note, startWhen, secondsPerBeat) {
+      const p = state.player;
+      const ctx = state.audio.ctx;
+      const sample = pickSample();
+      if (!sample) return;
+      try {
+        const source = ctx.createBufferSource();
+        source.buffer = sample.buffer;
+        setLoopPoints(source, sample);
+        source.playbackRate.value = Math.pow(2, (note.midi - sample.sourceMidi) / 12);
+        const gain = ctx.createGain();
+        gain.gain.value = 0;
+        source.connect(gain);
+        gain.connect(state.audio.comp);
+
+        const level = VOICE_LEVEL * clamp(note.v, 0.1, 1);
+        const noteOff = startWhen + Math.max(0.03, note.d * secondsPerBeat);
+        const releaseSeconds = state.releaseMs / 1000;
+        let stopAt;
+        gain.gain.setValueAtTime(level, startWhen);
+        if (releaseSeconds <= 0.0005) {
+          gain.gain.setValueAtTime(0, noteOff);
+          stopAt = noteOff + 0.012;
+        } else {
+          const fade = Math.min(0.025, releaseSeconds);
+          if (releaseSeconds > fade) gain.gain.setValueAtTime(level, noteOff + releaseSeconds - fade);
+          gain.gain.linearRampToValueAtTime(0, noteOff + releaseSeconds);
+          stopAt = noteOff + releaseSeconds + 0.02;
+        }
+
+        const voice = { midi: note.midi, sample, source, gain, level, released: false };
+        source.onended = () => { p.voices.delete(voice); };
+        p.voices.add(voice);
+        p.timed.push({ midi: note.midi, startWhen, endWhen: noteOff });
+        source.start(startWhen, 0);
+        source.stop(stopAt);
+      } catch (err) { /* keep the rest of the track going */ }
+    }
+
+    function haltPlayerEngine() {
+      const p = state.player;
+      if (p.schedulerTimer) {
+        window.clearInterval(p.schedulerTimer);
+        p.schedulerTimer = 0;
+      }
+      if (p.raf) {
+        window.cancelAnimationFrame(p.raf);
+        p.raf = 0;
+      }
+      for (const voice of [...p.voices]) fastStopVoice(voice);
+      p.voices.clear();
+      p.timed = [];
+      clearAutoKeyHighlights();
+    }
+
+    function playerFrame() {
+      const p = state.player;
+      if (p.status !== 'playing') {
+        p.raf = 0;
+        return;
+      }
+      updatePlayerProgressUI();
+      updateAutoKeyHighlights();
+      p.raf = window.requestAnimationFrame(playerFrame);
+    }
+
+    function finishTrackPlayback() {
+      const p = state.player;
+      if (p.status !== 'playing' || !p.track) return;
+      haltPlayerEngine();
+      p.status = 'finished';
+      p.positionBeat = p.track.totalBeats;
+      updatePlayerUI();
+      setPlayerCabinetStatus('finished');
+    }
+
+    function pumpPlayer() {
+      const p = state.player;
+      const ctx = state.audio.ctx;
+      if (!ctx || !p.track || p.status !== 'playing') return;
+      const secondsPerBeat = 60 / p.track.tempo;
+      const now = ctx.currentTime;
+      const horizon = now + TRACK_LOOKAHEAD;
+
+      while (p.nextNoteIndex < p.track.notes.length) {
+        const note = p.track.notes[p.nextNoteIndex];
+        const when = p.startCtx + (note.t - p.startBeat) * secondsPerBeat;
+        if (when > horizon) break;
+        p.nextNoteIndex++;
+        const gateSeconds = Math.max(0.03, note.d * secondsPerBeat);
+        if (when + gateSeconds + state.releaseMs / 1000 < now - 0.02) continue;
+        schedulePlayerNote(note, Math.max(when, now + 0.005), secondsPerBeat);
+      }
+
+      const endCtx = p.startCtx + (p.track.totalBeats - p.startBeat) * secondsPerBeat;
+      if (p.nextNoteIndex >= p.track.notes.length && now >= endCtx + state.releaseMs / 1000 + 0.08) {
+        finishTrackPlayback();
+      }
+    }
+
+    function playTrack() {
+      const p = state.player;
+      if (!p.track || isInstrumentLocked()) return;
+      let ctx;
+      try {
+        ctx = ensureAudio();
+      } catch (err) {
+        showToast(err && err.message ? err.message : '音频引擎启动失败', true);
+        return;
+      }
+      if (p.status === 'playing') return;
+
+      let startBeat = p.status === 'paused' ? clamp(p.positionBeat, 0, p.track.totalBeats) : 0;
+      if (startBeat >= p.track.totalBeats - 0.01) startBeat = 0;
+
+      haltPlayerEngine();
+      stopAllSound(true);
+      const startAt = ctx.currentTime + 0.08;
+      p.startBeat = startBeat;
+      p.startCtx = startAt;
+      p.positionBeat = startBeat;
+      p.nextNoteIndex = findFirstTrackNoteIndex(startBeat);
+      p.status = 'playing';
+      setPlayerCabinetStatus('playing');
+      updatePlayerUI();
+      pumpPlayer();
+      p.schedulerTimer = window.setInterval(pumpPlayer, 50);
+      p.raf = window.requestAnimationFrame(playerFrame);
+    }
+
+    function pauseTrackPlayback() {
+      const p = state.player;
+      if (p.status !== 'playing' || !p.track) return;
+      p.positionBeat = getCurrentTrackBeat();
+      haltPlayerEngine();
+      p.status = 'paused';
+      updatePlayerUI();
+      setPlayerCabinetStatus('paused');
+    }
+
+    function stopTrackPlayback(resetPosition = true, silent = false) {
+      const p = state.player;
+      if (!p.track) return;
+      const wasActive = p.status === 'playing' || p.status === 'paused' || p.status === 'finished';
+      haltPlayerEngine();
+      if (resetPosition) {
+        p.positionBeat = 0;
+        p.startBeat = 0;
+        p.nextNoteIndex = 0;
+        p.status = 'ready';
+      }
+      updatePlayerUI();
+      if (!silent && wasActive && state.active.size === 0) setNowPlayingIdle();
+    }
+
+    function toggleTrackPlayback() {
+      const p = state.player;
+      if (!p.track || isInstrumentLocked()) return;
+      if (p.status === 'playing') pauseTrackPlayback();
+      else playTrack();
+    }
+
+    async function handleTrackFile(file) {
+      if (!file) return;
+      if (isInstrumentLocked()) {
+        showToast('录音进行中，暂时不能导入曲目', true);
+        return;
+      }
+      if (file.size > TRACK_MAX_BYTES) {
+        showToast('曲目文件过大（上限 3 MB）', true);
+        els.trackFileInput.value = '';
+        return;
+      }
+      let track;
+      try {
+        const text = await file.text();
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch (err) {
+          throw new Error('曲目文件不是有效的 JSON');
+        }
+        track = normalizeTrackData(data, file.name);
+      } catch (err) {
+        showToast(err && err.message ? err.message : '曲目文件无法读取', true);
+        return;
+      } finally {
+        els.trackFileInput.value = '';
+      }
+
+      if (isInstrumentLocked() || state.trim.open) {
+        showToast('录音或裁剪进行中，暂时不能导入曲目', true);
+        return;
+      }
+
+      stopTrackPlayback(true, true);
+      stopAllSound(true);
+      const p = state.player;
+      p.track = track;
+      p.fileName = file.name;
+      p.status = 'ready';
+      p.positionBeat = 0;
+      p.startBeat = 0;
+      p.nextNoteIndex = 0;
+      updatePlayerUI();
+      setNowPlayingIdle();
+
+      let message = `已导入《${track.title}》· ${track.notes.length} 个音`;
+      const ignored = track.skipped + track.outOfRange;
+      if (ignored > 0) message += `（已忽略 ${ignored} 个无效或超范围音符）`;
+      showToast(message);
+      try { els.trackPlayBtn.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
+    }
+
+    /* ============================================================
+       keyboard: build, input tracking, status
+       ============================================================ */
+
+    function buildKeyboard() {
+      const config = KEYBOARD_MODES[state.keyboardMode] || KEYBOARD_MODES.full;
+      const largeMode = state.keyboardMode === 'large';
+      const midis = [];
+      for (let midi = config.low; midi <= config.high; midi++) midis.push(midi);
+      const whiteCount = midis.filter(midi => !isBlackKey(midi)).length;
+      els.keyboard.style.setProperty('--white-count', String(whiteCount));
+      els.keyboard.innerHTML = '';
+      keyEls.clear();
+
+      let whitesBefore = 0;
+      for (const midi of midis) {
+        const black = isBlackKey(midi);
+        const el = document.createElement('div');
+        el.className = `key ${black ? 'black' : 'white'}`;
+        if (!black) {
+          if (((midi % 12) + 12) % 12 === 0) el.classList.add('is-c');
+          if (midi === config.low || midi === config.high) el.classList.add('is-edge');
+        } else {
+          el.style.left = `${(whitesBefore / whiteCount) * 100}%`;
+        }
+        el.dataset.midi = String(midi);
+        el.setAttribute('role', 'button');
+        el.setAttribute('tabindex', '-1');
+
+        if (!black) {
+          const shouldLabel = largeMode || ((midi % 12) + 12) % 12 === 0 || midi === config.low || midi === config.high;
+          if (shouldLabel) {
+            const label = document.createElement('span');
+            label.className = 'key-label';
+            label.textContent = midiToName(midi);
+            el.appendChild(label);
+          }
+        }
+
+        const physical = MIDI_TO_PHYSICAL.get(midi);
+        let title = midiToName(midi);
+        if (physical && physical.length) title += ` · 电脑键 ${physical.join(' / ')}`;
+        el.title = title;
+        el.setAttribute('aria-label', title);
+        el.setAttribute('aria-pressed', 'false');
+
+        el.addEventListener('pointerdown', event => {
+          if (event.button !== 0) return;
+          pressInput(midi, `p:${event.pointerId}`);
+        });
+        const release = event => releaseInput(midi, `p:${event.pointerId}`);
+        el.addEventListener('pointerup', release);
+        el.addEventListener('pointercancel', release);
+        el.addEventListener('pointerleave', release);
+        el.addEventListener('contextmenu', event => event.preventDefault());
+
+        keyEls.set(midi, el);
+        els.keyboard.appendChild(el);
+        if (!black) whitesBefore++;
+      }
+    }
+
+    function loadKeyboardMode() {
+      try {
+        const saved = window.localStorage.getItem(KEYBOARD_STORAGE_KEY);
+        if (saved && KEYBOARD_MODES[saved]) return saved;
+      } catch (err) { /* ignore */ }
+      return 'full';
+    }
+
+    function loadSampleOrder() {
+      try {
+        const saved = window.localStorage.getItem(SAMPLE_ORDER_STORAGE_KEY);
+        if (saved === 'random' || saved === 'sequential') return saved;
+      } catch (err) { /* ignore */ }
+      return 'random';
+    }
+
+    function sampleOrderWord() {
+      return state.sampleOrder === 'sequential' ? '顺序取样' : '随机取样';
+    }
+
+    function updateSampleOrderUI() {
+      const sequential = state.sampleOrder === 'sequential';
+      els.libraryKicker.textContent = `音色库 / ${sequential ? 'SEQUENTIAL SAMPLER' : 'RANDOM SAMPLER'}`;
+      els.stageDesc.textContent = sequential
+        ? '每次按下按顺序抽取下一段采样，移调到琴键音高并循环发声，松开后停止'
+        : '每次按下随机抽取一段采样，移调到琴键音高并循环发声，松开后停止';
+      for (const button of els.sampleOrderButtons) {
+        const active = button.dataset.sampleOrder === state.sampleOrder;
+        button.classList.toggle('is-active', active);
+        button.setAttribute('aria-pressed', active ? 'true' : 'false');
+      }
+      updateKeyboardModeUI();
+    }
+
+    function setSampleOrder(order) {
+      if (order !== 'random' && order !== 'sequential') return;
+      if (order === state.sampleOrder || isInstrumentLocked()) return;
+      state.sampleOrder = order;
+      state.sampleCursor = 0;
+      updateSampleOrderUI();
+      if (!state.samples.length) renderLibrary();
+      try { window.localStorage.setItem(SAMPLE_ORDER_STORAGE_KEY, order); } catch (err) { /* ignore */ }
+    }
+
+    function updateKeyboardModeUI() {
+      const mode = KEYBOARD_MODES[state.keyboardMode] ? state.keyboardMode : 'full';
+      const config = KEYBOARD_MODES[mode];
+      const large = mode === 'large';
+      els.keyboard.classList.toggle('is-large', large);
+      els.pianoCabinet.classList.toggle('is-large-mode', large);
+      els.keyboard.setAttribute('aria-label', config.ariaLabel);
+      els.keyboardFootNote.textContent = `${config.name} ${config.range} · ${config.count} 键 · 每次按键${sampleOrderWord()}、自动移调`;
+      els.keyboardSwipeHint.textContent = `↔ 左右滑动琴键查看 ${config.range} 全部 ${config.count} 键`;
+      for (const button of els.keyboardModeButtons) {
+        const active = button.dataset.keyboardMode === mode;
+        button.classList.toggle('is-active', active);
+        button.setAttribute('aria-pressed', active ? 'true' : 'false');
+      }
+    }
+
+    function setKeyboardMode(mode) {
+      if (!KEYBOARD_MODES[mode] || mode === state.keyboardMode) return;
+      if (isInstrumentLocked()) return;
+      stopPreview();
+      stopReferenceTone();
+      releaseAllHeld();
+      clearAutoKeyHighlights();
+      state.keyboardMode = mode;
+      buildKeyboard();
+      updateKeyboardModeUI();
+      syncKeyboardViewport(true);
+      if (state.player.status === 'playing') updateAutoKeyHighlights();
+      try { window.localStorage.setItem(KEYBOARD_STORAGE_KEY, mode); } catch (err) { /* ignore */ }
+    }
+
+    function setKeyActive(midi, active) {
+      const el = keyEls.get(midi);
+      if (!el) return;
+      el.classList.toggle('active', active);
+      el.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+
+    function blurTypingTarget() {
+      const active = document.activeElement;
+      if (!active || active === document.body) return;
+      const tag = active.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || active.isContentEditable) {
+        try { active.blur(); } catch (err) { /* ignore */ }
+      }
+    }
+
+    function setNowPlayingIdle() {
+      window.clearTimeout(state.nowTimer);
+      if (isInstrumentLocked()) return;
+      els.cabinetStatus.innerHTML = '<span class="status-light"></span><span>按住任意琴键</span>';
+    }
+
+    function updateNowPlaying(midi, sample) {
+      if (isInstrumentLocked()) return;
+      window.clearTimeout(state.nowTimer);
+      const shift = midi - sample.sourceMidi;
+      const shiftText = Math.abs(shift) < 0.05
+        ? '原调'
+        : `移调 ${shift > 0 ? '+' : ''}${shift.toFixed(1)} 半音`;
+      els.cabinetStatus.innerHTML = `<span class="status-light is-live"></span><strong>${midiToName(midi)}</strong><span class="status-detail">${sample.name} · ${shiftText}</span>`;
+    }
+
+    function showTailStatus(midi) {
+      if (isInstrumentLocked() || state.active.size > 0) return;
+      window.clearTimeout(state.nowTimer);
+      els.cabinetStatus.innerHTML = `<span class="status-light is-tail"></span><span>余音 · ${midiToName(midi)} · ${state.releaseMs} ms</span>`;
+      state.nowTimer = window.setTimeout(() => {
+        if (state.active.size === 0 && !isInstrumentLocked()) setNowPlayingIdle();
+      }, state.releaseMs + 120);
+    }
+
+    /* ============================================================
+       playback engine
+       ============================================================ */
+
+    function pickSample() {
+      if (!state.samples.length) return state.audio.demo;
+      if (state.sampleOrder === 'sequential') {
+        const index = state.sampleCursor % state.samples.length;
+        state.sampleCursor = (index + 1) % state.samples.length;
+        return state.samples[index];
+      }
+      return state.samples[Math.floor(Math.random() * state.samples.length)];
+    }
+
+    function startVoice(midi) {
+      if (isInstrumentLocked()) return false;
+      let ctx;
+      try {
+        ctx = ensureAudio();
+      } catch (err) {
+        showToast(err && err.message ? err.message : '音频引擎启动失败', true);
+        return false;
+      }
+
+      if (state.player.status === 'playing') pauseTrackPlayback();
+      stopPreview();
+      stopReferenceTone();
+
+      const sample = pickSample();
+      if (!sample) return false;
+
+      try {
+        const startAt = ctx.currentTime + 0.01;
+        const source = ctx.createBufferSource();
+        source.buffer = sample.buffer;
+        setLoopPoints(source, sample);
+        source.playbackRate.value = Math.pow(2, (midi - sample.sourceMidi) / 12);
+        const gain = ctx.createGain();
+        gain.gain.value = VOICE_LEVEL;
+        source.connect(gain);
+        gain.connect(state.audio.comp);
+
+        const voice = {
+          midi,
+          sample,
+          source,
+          gain,
+          level: VOICE_LEVEL,
+          released: false
+        };
+
+        const previous = state.active.get(midi);
+        if (previous) {
+          state.active.delete(midi);
+          fastStopVoice(previous);
+        }
+
+        state.live.add(voice);
+        state.active.set(midi, voice);
+        source.onended = () => {
+          state.live.delete(voice);
+          if (state.active.get(midi) === voice) state.active.delete(midi);
+        };
+        source.start(startAt, 0);
+        updateNowPlaying(midi, sample);
+        return true;
+      } catch (err) {
+        showToast('这个音暂时无法播放，请再试一次', true);
+        return false;
+      }
+    }
+
+    function releaseVoice(midi) {
+      const voice = state.active.get(midi);
+      if (!voice) return;
+      state.active.delete(midi);
+      if (!state.audio.ctx) return;
+
+      const now = state.audio.ctx.currentTime;
+      const releaseSeconds = state.releaseMs / 1000;
+      const param = voice.gain.gain;
+      try {
+        if (releaseSeconds <= 0.0005) {
+          param.cancelScheduledValues(now);
+          param.setValueAtTime(0, now);
+          voice.source.stop(now + 0.012);
+        } else {
+          const fade = Math.min(0.025, releaseSeconds);
+          param.cancelScheduledValues(now);
+          param.setValueAtTime(voice.level, now);
+          param.setValueAtTime(voice.level, now + releaseSeconds - fade);
+          param.linearRampToValueAtTime(0, now + releaseSeconds);
+          voice.source.stop(now + releaseSeconds + 0.02);
+        }
+      } catch (err) { /* ignore */ }
+      voice.released = true;
+      showTailStatus(midi);
+    }
+
+    function fastStopVoice(voice) {
+      if (!voice) return;
+      voice.released = true;
+      if (!state.audio.ctx) return;
+      const now = state.audio.ctx.currentTime;
+      silenceGain(voice.gain.gain, now, 0.016);
+      try { voice.source.stop(now + 0.04); } catch (err) { /* ignore */ }
+    }
+
+    function clearHeldState() {
+      state.held.clear();
+      for (const el of keyEls.values()) {
+        el.classList.remove('active');
+        el.setAttribute('aria-pressed', 'false');
+      }
+    }
+
+    function stopAllSound(immediate = true) {
+      stopPreview();
+      stopReferenceTone();
+      if (state.audio.ctx) {
+        for (const voice of [...state.live]) fastStopVoice(voice);
+      }
+      state.active.clear();
+      clearHeldState();
+      setNowPlayingIdle();
+    }
+
+    function pressInput(midi, token) {
+      if (isInstrumentLocked()) return;
+      const held = state.held.get(midi);
+      if (held && held.has(token)) return;
+      const wasEmpty = !held || held.size === 0;
+      if (held) held.add(token);
+      else state.held.set(midi, new Set([token]));
+      if (!wasEmpty) return;
+
+      blurTypingTarget();
+      const started = startVoice(midi);
+      if (started) {
+        setKeyActive(midi, true);
+      } else {
+        const set = state.held.get(midi);
+        if (set) {
+          set.delete(token);
+          if (set.size === 0) state.held.delete(midi);
+        }
+      }
+    }
+
+    function releaseInput(midi, token) {
+      const held = state.held.get(midi);
+      if (!held || !held.has(token)) return;
+      held.delete(token);
+      if (held.size === 0) {
+        state.held.delete(midi);
+        setKeyActive(midi, false);
+        releaseVoice(midi);
+      }
+    }
+
+    function releaseAllHeld() {
+      if (!state.held.size && !state.active.size) return;
+      state.held.clear();
+      for (const midi of [...state.active.keys()]) {
+        setKeyActive(midi, false);
+        releaseVoice(midi);
+      }
+    }
+
+    function releasePointerEverywhere(pointerId) {
+      const token = `p:${pointerId}`;
+      for (const [midi, set] of [...state.held]) {
+        if (set.has(token)) releaseInput(midi, token);
+      }
+    }
+
+    function isTypingTarget(target) {
+      if (!target || !(target instanceof Element)) return false;
+      if (target.isContentEditable) return true;
+      const tag = target.tagName;
+      if (tag === 'INPUT') return target.type !== 'range';
+      return tag === 'TEXTAREA';
+    }
+
+    function onKeyDown(event) {
+      if (state.trim.open) {
+        if (event.code === 'Escape') {
+          event.preventDefault();
+          closeTrimModal();
+        }
+        return;
+      }
+      if (isTypingTarget(event.target)) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+      if (event.code === 'Escape') {
+        if (!isInstrumentLocked()) {
+          stopTrackPlayback(true, true);
+          stopAllSound(true);
+          showToast('已停止全部声音');
+        }
+        return;
+      }
+
+      const midi = PHYSICAL_MAP[event.code];
+      if (midi === undefined) return;
+      event.preventDefault();
+      if (event.repeat) return;
+      if (isInstrumentLocked()) return;
+      pressInput(midi, `k:${event.code}`);
+    }
+
+    function onKeyUp(event) {
+      const midi = PHYSICAL_MAP[event.code];
+      if (midi === undefined) return;
+      releaseInput(midi, `k:${event.code}`);
+    }
+
+    function syncKeyboardViewport(recenter = false) {
+      const scroller = els.keyboardScroll;
+      if (!scroller) return;
+      const scrollable = scroller.scrollWidth > scroller.clientWidth + 2;
+      els.pianoCabinet.classList.toggle('is-scrollable', scrollable);
+      if (!scrollable) {
+        state.keyboardCentered = false;
+        return;
+      }
+      if (!recenter && state.keyboardCentered) return;
+      const centerKey = keyEls.get(60);
+      if (!centerKey) return;
+      const scrollerRect = scroller.getBoundingClientRect();
+      const keyRect = centerKey.getBoundingClientRect();
+      const target = scroller.scrollLeft + (keyRect.left - scrollerRect.left) - (scrollerRect.width - keyRect.width) / 2;
+      scroller.scrollLeft = clamp(target, 0, scroller.scrollWidth - scroller.clientWidth);
+      state.keyboardCentered = true;
+    }
+
+    /* ============================================================
+       controls
+       ============================================================ */
+
+    function paintRange(input) {
+      const min = Number(input.min);
+      const max = Number(input.max);
+      const value = Number(input.value);
+      const percent = max > min ? ((value - min) / (max - min)) * 100 : 0;
+      input.style.setProperty('--fill', `${clamp(percent, 0, 100)}%`);
+    }
+
+    function setReleaseDelay(value, source = 'range') {
+      let next = Number(value);
+      if (!Number.isFinite(next)) return;
+      next = Math.round(clamp(next, 0, MAX_RELEASE_MS));
+      state.releaseMs = next;
+      if (source !== 'number') els.releaseNumber.value = String(next);
+      els.releaseRange.value = String(next);
+      paintRange(els.releaseRange);
+    }
+
+    function setVolume(value) {
+      const next = clamp(Math.round(Number(value) || 0), 0, 100);
+      state.volume = next;
+      els.volumeRange.value = String(next);
+      if (state.audio.master) state.audio.master.gain.value = (next / 100) * 0.9;
+      paintRange(els.volumeRange);
+    }
+
+    function populateRefOptions() {
+      const fragment = document.createDocumentFragment();
+      for (let midi = REF_LOW; midi <= REF_HIGH; midi++) {
+        const option = document.createElement('option');
+        option.value = String(midi);
+        option.textContent = `${midiToName(midi)} · ${midiToFreq(midi).toFixed(1)} Hz`;
+        fragment.appendChild(option);
+      }
+      els.refNote.appendChild(fragment);
+      els.refNote.value = String(DEFAULT_REF_MIDI);
+    }
+
+    function showToast(message, isError = false) {
+      window.clearTimeout(state.toastTimer);
+      els.toast.textContent = message;
+      els.toast.classList.toggle('is-error', Boolean(isError));
+      els.toast.classList.add('is-visible');
+      state.toastTimer = window.setTimeout(() => {
+        els.toast.classList.remove('is-visible');
+      }, 2800);
+    }
+
+    /* ============================================================
+       events + init
+       ============================================================ */
+
+    function bindEvents() {
+      els.recordBtn.addEventListener('click', () => {
+        const rec = state.record;
+        if (rec.state === 'idle') {
+          startRecording().catch(() => {
+            rec.state = 'idle';
+            rec.lastError = true;
+            rec.lastMessage = '录音启动失败，请再试一次';
+            updateRecordUI();
+            setNowPlayingIdle();
+            showToast(rec.lastMessage, true);
+          });
+        } else if (rec.state === 'recording') {
+          stopRecording();
+        }
+      });
+
+      els.refPlayBtn.addEventListener('click', playReferenceTone);
+
+      for (const button of els.keyboardModeButtons) {
+        button.addEventListener('click', () => setKeyboardMode(button.dataset.keyboardMode));
+      }
+
+      for (const button of els.sampleOrderButtons) {
+        button.addEventListener('click', () => setSampleOrder(button.dataset.sampleOrder));
+      }
+
+      els.uploadAudioBtn.addEventListener('click', () => {
+        if (isInstrumentLocked() || state.uploading) return;
+        els.audioFileInput.click();
+      });
+
+      els.audioFileInput.addEventListener('change', () => {
+        const file = els.audioFileInput.files && els.audioFileInput.files[0];
+        if (!file) return;
+        importAudioFile(file);
+      });
+
+      els.stopAllBtn.addEventListener('click', () => {
+        stopTrackPlayback(true, true);
+        stopAllSound(true);
+        showToast('已停止全部声音');
+      });
+
+      els.libraryBody.addEventListener('click', event => {
+        const button = event.target.closest('button[data-action]');
+        if (!button) return;
+        const card = button.closest('.sample-card');
+        if (!card) return;
+        const id = card.dataset.id;
+        if (button.dataset.action === 'trim') openTrimModal(findSample(id), button);
+        else if (button.dataset.action === 'preview') previewSampleById(id);
+        else if (button.dataset.action === 'delete') removeSample(id);
+      });
+
+      els.libraryBody.addEventListener('change', event => {
+        const select = event.target.closest('.pitch-select');
+        if (!select) return;
+        if (isInstrumentLocked()) {
+          const card = select.closest('.sample-card');
+          const sample = card ? findSample(card.dataset.id) : null;
+          if (sample) select.value = String(clamp(Math.round(sample.sourceMidi), SAMPLE_LOW, SAMPLE_HIGH));
+          return;
+        }
+        const card = select.closest('.sample-card');
+        const sample = card ? findSample(card.dataset.id) : null;
+        if (!sample) return;
+        const nextMidi = Number(select.value);
+        if (!Number.isInteger(nextMidi)) return;
+        sample.sourceMidi = nextMidi;
+        showToast(`${sample.name} 的基准音高已设为 ${midiToName(nextMidi)}`);
+      });
+
+      els.clearSamplesBtn.addEventListener('click', clearLibrary);
+
+      els.importTrackBtn.addEventListener('click', () => {
+        if (isInstrumentLocked() || state.trim.open) return;
+        els.trackFileInput.click();
+      });
+
+      els.trackFileInput.addEventListener('change', () => {
+        const file = els.trackFileInput.files && els.trackFileInput.files[0];
+        if (!file) return;
+        handleTrackFile(file).catch(err => {
+          els.trackFileInput.value = '';
+          showToast(err && err.message ? err.message : '曲目导入失败', true);
+        });
+      });
+
+      els.trackPlayBtn.addEventListener('click', toggleTrackPlayback);
+      els.trackStopBtn.addEventListener('click', () => stopTrackPlayback(true));
+
+      els.trimCloseBtn.addEventListener('click', () => closeTrimModal());
+      els.trimCancelBtn.addEventListener('click', () => closeTrimModal());
+      els.trimResetBtn.addEventListener('click', resetTrimSelection);
+      els.trimPlayBtn.addEventListener('click', auditionTrimSelection);
+      els.trimApplyBtn.addEventListener('click', applyTrimSelection);
+
+      [
+        [els.trimStartHandle, 'start'],
+        [els.trimEndHandle, 'end']
+      ].forEach(([handle, which]) => {
+        handle.addEventListener('pointerdown', event => beginTrimHandleDrag(which, event));
+        handle.addEventListener('pointermove', moveTrimHandleDrag);
+        handle.addEventListener('pointerup', endTrimHandleDrag);
+        handle.addEventListener('pointercancel', endTrimHandleDrag);
+        handle.addEventListener('lostpointercapture', event => {
+          if (state.trim.dragPointer === event.pointerId) {
+            state.trim.dragPointer = null;
+            state.trim.dragHandle = null;
+            handle.classList.remove('is-dragging');
+          }
+        });
+        handle.addEventListener('keydown', event => nudgeTrimHandle(which, event));
+      });
+
+      els.releaseRange.addEventListener('input', () => {
+        setReleaseDelay(Number(els.releaseRange.value), 'range');
+      });
+
+      els.releaseNumber.addEventListener('input', () => {
+        const raw = els.releaseNumber.value.trim();
+        if (raw === '') return;
+        const number = Number(raw);
+        if (!Number.isFinite(number)) return;
+        if (number > MAX_RELEASE_MS) {
+          els.releaseNumber.value = String(MAX_RELEASE_MS);
+          setReleaseDelay(MAX_RELEASE_MS, 'number');
+          return;
+        }
+        if (number < 0) {
+          els.releaseNumber.value = '0';
+          setReleaseDelay(0, 'number');
+          return;
+        }
+        setReleaseDelay(number, 'number');
+      });
+
+      els.releaseNumber.addEventListener('blur', () => {
+        const raw = els.releaseNumber.value.trim();
+        const number = Number(raw);
+        if (raw === '' || !Number.isFinite(number)) {
+          els.releaseNumber.value = String(state.releaseMs);
+        } else {
+          setReleaseDelay(number, 'number');
+          els.releaseNumber.value = String(state.releaseMs);
+        }
+      });
+
+      els.releaseNumber.addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          els.releaseNumber.blur();
+        }
+      });
+
+      els.volumeRange.addEventListener('input', () => {
+        setVolume(Number(els.volumeRange.value));
+      });
+
+      els.refNote.addEventListener('change', () => {
+        const midi = Number(els.refNote.value);
+        if (Number.isFinite(midi)) state.record.referenceMidi = midi;
+      });
+
+      document.addEventListener('keydown', onKeyDown);
+      document.addEventListener('keyup', onKeyUp);
+
+      window.addEventListener('pointerup', event => releasePointerEverywhere(event.pointerId));
+      window.addEventListener('pointercancel', event => releasePointerEverywhere(event.pointerId));
+
+      window.addEventListener('resize', () => {
+        syncKeyboardViewport();
+        if (state.trim.open) drawTrimWaveform();
+      });
+
+      window.addEventListener('blur', () => {
+        releaseAllHeld();
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) return;
+        releaseAllHeld();
+        if (state.player.status === 'playing') pauseTrackPlayback();
+        if (state.record.state === 'recording') stopRecording();
+      });
+
+      window.addEventListener('pagehide', () => {
+        try { cleanupCapture(); } catch (err) { /* ignore */ }
+        releaseMicrophone();
+        if (state.record.state !== 'idle') {
+          state.record.state = 'idle';
+          state.record.chunks = [];
+          state.record.lastWave = null;
+          state.record.lastMessage = '';
+          state.record.lastError = false;
+        }
+        updateRecordUI();
+        stopTrackPlayback(true, true);
+        stopAllSound(true);
+      });
+    }
+
+    function init() {
+      state.sampleOrder = loadSampleOrder();
+      state.keyboardMode = loadKeyboardMode();
+      populateRefOptions();
+      buildKeyboard();
+      updateSampleOrderUI();
+      bindEvents();
+
+      setReleaseDelay(DEFAULT_RELEASE_MS, 'range');
+      setVolume(DEFAULT_VOLUME);
+
+      updateRecordUI();
+      updatePlayerUI();
+      renderLibrary();
+      setNowPlayingIdle();
+      drawBars(els.recWave, null, STATIC_WAVE_COLOR);
+
+      if ('ResizeObserver' in window) {
+        const observer = new ResizeObserver(() => refreshRecorderWave());
+        observer.observe(els.recWaveWrap);
+      } else {
+        window.addEventListener('resize', refreshRecorderWave);
+      }
+      window.requestAnimationFrame(() => {
+        refreshRecorderWave();
+        drawLiveWave();
+        syncKeyboardViewport(true);
+      });
+    }
+
+    init();
+  })();
+  </script>
+</body>
+</html>
